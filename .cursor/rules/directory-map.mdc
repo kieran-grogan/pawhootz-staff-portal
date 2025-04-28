@@ -1,0 +1,8 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+[DIRECTORY_MAP.md](mdc:DIRECTORY_MAP.md) is a living, breathing document in this project. It needs to be revised when any file is added or deleted, maintaining a perfect directory tree for easy codebase search/grop, etc.
+
+This map also acts as the guidebook, allowing you to stay on task because you're referring to it each time, updating the status' on each of the necessary items, and continuing to keep yoursef aligned and on-track.
