@@ -53,8 +53,7 @@ interface PetProfileModalProps {
   onClose: () => void;
   contactId?: string;
   contactName?: string;
-  // eventId might not be needed anymore if appointment notes aren't fetched here
-  // eventId?: string; 
+  eventId?: string; 
 }
 
 const PetProfileModal: React.FC<PetProfileModalProps> = ({
@@ -62,7 +61,7 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
   onClose,
   contactId,
   contactName,
-  // eventId removed if not used
+  eventId
 }) => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);

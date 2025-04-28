@@ -17,7 +17,8 @@ import {
   AccordionDetails,
   Chip,
   CircularProgress,
-  Link
+  Link,
+  Checkbox
 } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -28,7 +29,12 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import StaffLayout from '../components/StaffLayout';
 import EventTimeline from '../components/EventTimeline';
 import { useStaffAuth } from '../contexts/StaffAuthContext';
-import { getTodayEvents, getCalendars, getTasks } from '../services/staff-api.service';
+import { 
+  getTodayEvents, 
+  getCalendars, 
+  getTasks, 
+  updateTaskCompletedStatus 
+} from '../services/staff-api.service';
 import { format } from 'date-fns';
 // Additional type definitions
 interface Calendar {
@@ -62,11 +68,12 @@ interface FormattedEvent {
 
 // Task type (pending tasks assigned to user)
 interface Task {
-  id: string;
+  _id: string;
   title: string;
   body?: string;
   dueDate?: string;
   completed: boolean;
+  contactId: string;
   [key: string]: any;
 }
 
@@ -109,6 +116,7 @@ const Dashboard: React.FC = () => {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [tasksLoading, setTasksLoading] = useState<boolean>(false);
   const [tasksError, setTasksError] = useState<string | null>(null);
+  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   
   useEffect(() => {
     // Fetch calendars when component mounts
@@ -249,10 +257,22 @@ const Dashboard: React.FC = () => {
   // Fetch pending tasks for logged-in user
   const fetchTasks = async () => {
     setTasksLoading(true);
+    setTasksError(null);
     try {
       const data = await getTasks();
+      console.log('Fetched tasks data:', data); // Log the raw task data
+      // Verify if tasks have _id and contactId
+      data.forEach((task: any, index: number) => {
+        if (!task._id) {
+          console.warn(`Task at index ${index} is missing _id:`, task);
+        }
+        if (!task.contactId) {
+          console.warn(`Task at index ${index} (_id: ${task._id || 'N/A'}) is missing contactId:`, task);
+        }
+      });
       setTasks(data);
     } catch (err: any) {
+      console.error('Error fetching tasks:', err);
       setTasksError(err.message || 'Failed to load tasks');
     } finally {
       setTasksLoading(false);
@@ -266,10 +286,53 @@ const Dashboard: React.FC = () => {
   }, [isLoggedIn]);
   
   const handleRefresh = () => {
-    // Reset the date to trigger a refresh
+    // Reset the date to trigger a refresh for events
     setSelectedDate(new Date());
+    // Also refresh tasks
+    if (isLoggedIn) {
+      fetchTasks();
+    }
   };
   
+  // Handler for toggling task completion
+  const handleTaskCompleteToggle = async (task: Task) => {
+    console.log('Toggling task:', task); 
+    
+    if (!task.contactId) {
+      console.error("Task is missing contactId, cannot update.", task);
+      setTasksError(`Cannot update task "${task.title}" - missing contact information.`);
+      return;
+    }
+    if (!task._id) { 
+       console.error("Task is missing _id, cannot update.", task);
+       setTasksError(`Cannot update task "${task.title}" - missing ID.`);
+       return;
+    }
+    
+    setUpdatingTaskId(task._id);
+    setTasksError(null); 
+
+    try {
+      // Call the API to update the status to completed (always setting to true here)
+      // We assume the checkbox is only for completing, not un-completing.
+      // If un-completing is needed, the logic needs adjustment.
+      await updateTaskCompletedStatus(task.contactId, task._id, true);
+      
+      // If API call is successful, filter the task out of the local state
+      setTasks(prevTasks => 
+        prevTasks.filter(t => t._id !== task._id)
+      );
+      
+    } catch (error: any) {
+      console.error(`Error updating task ${task._id}:`, error);
+      const message = error.response?.data?.message || error.message || `Failed to update task "${task.title}"`;
+      setTasksError(message); 
+      // Revert optimistic UI update or show persistent error if needed
+    } finally {
+      setUpdatingTaskId(null); 
+    }
+  };
+
   return (
     <StaffLayout>
       {/* Mobile-friendly header */}
@@ -289,26 +352,82 @@ const Dashboard: React.FC = () => {
         </AccordionSummary>
         <AccordionDetails>
           {tasksLoading && <CircularProgress size={20} />}
-          {tasksError && <Typography color="error">{tasksError}</Typography>}
+          {tasksError && <Typography color="error" sx={{ mb: 1 }}>{tasksError}</Typography>}
           {!tasksLoading && tasks.length === 0 && !tasksError && (
-            <Typography>No pending tasks.</Typography>
+            <Typography>No pending tasks found.</Typography>
           )}
           {!tasksLoading && tasks.map(task => {
             const isValidDate = task.dueDate && typeof task.dueDate === 'string' && !isNaN(new Date(task.dueDate).getTime());
-            
+            const isUpdating = updatingTaskId === task._id;
+
             return (
-              <Box key={task.id} sx={{ mb: 2, pb: 1, borderBottom: '1px solid #eee' }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 'medium' }}>{task.title}</Typography>
-                {task.body && (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, whiteSpace: 'pre-wrap' }}>
-                    {renderTextWithLinks(task.body)}
+              <Box
+                key={task._id}
+                sx={{
+                  mb: 1.5,
+                  pb: 1.5,
+                  borderBottom: '1px solid #eee',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  opacity: isUpdating ? 0.6 : 1,
+                  transition: 'opacity 0.2s ease-in-out'
+                }}
+              >
+                <Checkbox
+                  // Checkbox state doesn't need to reflect task.completed if we remove it on toggle
+                  // checked={task.completed} 
+                  onChange={() => handleTaskCompleteToggle(task)}
+                  disabled={isUpdating || !task.contactId}
+                  size="small"
+                  sx={{ mt: -0.5, mr: 0.5 }}
+                />
+                <Box sx={{ flexGrow: 1 }}>
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ 
+                      fontWeight: 'medium'
+                      // Removed strikethrough and dimming styles
+                      // textDecoration: task.completed ? 'line-through' : 'none',
+                      // color: task.completed ? 'text.secondary' : 'text.primary'
+                    }}
+                  >
+                    {task.title}
                   </Typography>
-                )}
-                {isValidDate && (
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                    Due: {format(new Date(task.dueDate as string), 'Pp')} 
-                  </Typography>
-                )}
+                  {task.body && (
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ 
+                        mt: 0.5, 
+                        whiteSpace: 'pre-wrap'
+                        // Removed strikethrough styles
+                        // textDecoration: task.completed ? 'line-through' : 'none'
+                      }}
+                    >
+                      {renderTextWithLinks(task.body)}
+                    </Typography>
+                  )}
+                  {isValidDate && (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ 
+                        display: 'block',
+                        mt: 0.5
+                        // Removed strikethrough styles
+                        // textDecoration: task.completed ? 'line-through' : 'none'
+                      }}
+                    >
+                      Due: {format(new Date(task.dueDate as string), 'Pp')}
+                    </Typography>
+                  )}
+                  {!task.contactId && (
+                     <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
+                       (Cannot mark complete: Missing contact link)
+                     </Typography>
+                  )}
+                </Box>
+                {isUpdating && <CircularProgress size={16} sx={{ ml: 1, mt: 0.5 }} />}
               </Box>
             );
           })}

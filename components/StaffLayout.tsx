@@ -59,9 +59,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
             alt="Champion Dog Products"
             style={{ height: '40px', marginRight: '10px' }}
           />
-          <Typography variant="h6" component="div" sx={{ fontWeight: 600, color: 'white', fontSize: { xs: '1rem', sm: '1.25rem' } }}>
-            Staff Portal
-          </Typography>
+
         </Box>
         {isMobile && (
           <IconButton 
@@ -234,7 +232,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                 fontSize: { xs: '1rem', sm: '1.25rem' }
               }}
             >
-              Staff Dashboard
+              
             </Typography>
             {isLoggedIn && (
               <Button 

@@ -528,6 +528,41 @@ export const getTasks = async (): Promise<any[]> => {
   }
 }
 
+/**
+ * Update the completed status of a task
+ * @param contactId ID of the contact associated with the task
+ * @param taskId ID of the task to update
+ * @param completed Boolean status (true for complete, false for incomplete)
+ */
+export const updateTaskCompletedStatus = async (contactId: string, taskId: string, completed: boolean): Promise<any> => {
+  const axiosInstance = getAuthenticatedAxios();
+  // Ensure the API version required by this endpoint is set
+  axiosInstance.defaults.headers['Version'] = '2021-07-28';
+
+  if (!contactId) {
+    throw new Error('Contact ID is required to update task status.');
+  }
+  if (!taskId) {
+    throw new Error('Task ID is required to update task status.');
+  }
+
+  try {
+    const response = await axiosInstance.put(
+      `/contacts/${contactId}/tasks/${taskId}/completed`,
+      { completed: completed } // Body of the request
+      // No locationId needed in path or params according to the spec
+    );
+
+    // Return the updated task object
+    return response.data.task;
+  } catch (error) {
+    console.error(`Error updating task ${taskId} status:`, error);
+    // Reset version header if it was changed, though getAuthenticatedAxios creates a new instance
+    // axiosInstance.defaults.headers['Version'] = '2021-04-15'; // Or whatever the default should be
+    throw error;
+  }
+};
+
 // Fetch pet associations for a contact – returns an array of petIds
 export const getPetAssociations = async (contactId: string): Promise<string[]> => {
   try {
