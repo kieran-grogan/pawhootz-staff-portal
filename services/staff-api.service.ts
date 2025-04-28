@@ -526,4 +526,89 @@ export const getTasks = async (): Promise<any[]> => {
     console.error('Error fetching tasks:', error);
     throw error;
   }
-} 
+}
+
+// Fetch pet associations for a contact – returns an array of petIds
+export const getPetAssociations = async (contactId: string): Promise<string[]> => {
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+    const locationId = getLocationId();
+    const contactPetAssociationId = '67ec210e35f5b25402d79de4'; // ID linking Contact -> Pet
+
+    if (!locationId) {
+      throw new Error('Location ID not found. Please log in again.');
+    }
+
+    // Corrected endpoint based on associations.json
+    const response = await axiosInstance.get(`/associations/relations/${contactId}`, {
+      params: { 
+        locationId,
+        associationIds: [contactPetAssociationId] // Filter by the specific association
+      }
+    });
+
+    // Extract the petId (secondRecordId) from the relations
+    // Assuming response structure might be { relations: [...] } or { associations: [...] }
+    const relations: any[] = response.data?.relations || response.data?.associations || [];
+    const petIds = relations
+      .map((rel) => rel.secondRecordId) // Expecting Pet ID to be the second record in the relation
+      .filter(Boolean); 
+
+    console.log(`Fetched pet associations for contact ${contactId}:`, petIds);
+    return petIds;
+  } catch (error) {
+    console.error(`Error fetching pet associations for contact ${contactId}:`, error);
+    // Return empty array or re-throw depending on desired handling
+    // Returning empty allows the modal to show "No pets found"
+    return []; 
+    // throw error; // Uncomment to make the modal show a generic fetch error
+  }
+};
+
+// Fetch a single pet record by petId
+export const getPetRecord = async (petId: string): Promise<any> => {
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+    const locationId = getLocationId();
+    const petSchemaKey = 'custom_objects.pets'; // Key for the Pet custom object
+
+    if (!locationId) {
+      throw new Error('Location ID not found. Please log in again.');
+    }
+
+    // Corrected endpoint based on objects.json
+    const response = await axiosInstance.get(`/objects/${petSchemaKey}/records/${petId}`, {
+      params: { locationId } // locationId might not be needed here based on docs, but often is
+    });
+
+    // Return the 'record' object which contains the properties
+    console.log(`Fetched pet record ${petId}:`, response.data?.record);
+    return response.data?.record || null; // Return the record or null if not found
+  } catch (error) {
+    console.error(`Error fetching pet record ${petId}:`, error);
+    // Return null or re-throw
+    return null;
+    // throw error; // Uncomment to propagate error to the modal
+  }
+};
+
+// Convenience: get all pet records for a contact
+export const getPetsForContact = async (contactId: string): Promise<any[]> => {
+  try {
+    const petIds = await getPetAssociations(contactId);
+    if (!petIds || petIds.length === 0) return [];
+
+    // Fetch all pet records concurrently
+    const petPromises = petIds.map((id) => getPetRecord(id));
+    const pets = await Promise.all(petPromises);
+
+    // Filter out any null results (e.g., if a pet record fetch failed)
+    const validPets = pets.filter(pet => pet !== null);
+    console.log(`Fetched ${validPets.length} valid pet records for contact ${contactId}`);
+    return validPets;
+  } catch (error) {
+    // This catch might be redundant if sub-functions handle errors by returning [], null
+    console.error(`Error in getPetsForContact for contact ${contactId}:`, error);
+    return []; // Return empty array on overall failure
+  }
+}; 

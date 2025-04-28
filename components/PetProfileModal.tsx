@@ -28,20 +28,24 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import MedicationIcon from '@mui/icons-material/Medication';
-import { getPetDetailsFromContact } from '../services/staff-api.service';
+import { getPetsForContact } from '../services/staff-api.service';
 
-interface Pet {
-  name: string;
-  breed: string;
-  size: string;
-  hairLength: string;
-  hairThickness: string;
-  immunizations: string;
-  time: string;
-  notes: string;
-  bookingNotes?: string;
-  eventNotes?: string;
-  isCurrentlyBooked?: boolean;
+// Helper function to format snake_case keys into readable labels
+const formatKey = (key: string): string => {
+  if (!key) return '';
+  // Replace underscores with spaces and capitalize words
+  return key
+    .split('_')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
+
+// Pet interface reflects the structure returned by getPetRecord
+interface PetRecord {
+  id: string;
+  properties: { [key: string]: any };
+  // Add other top-level fields if needed, e.g., createdAt, updatedAt
+  [key: string]: any; 
 }
 
 interface PetProfileModalProps {
@@ -49,7 +53,8 @@ interface PetProfileModalProps {
   onClose: () => void;
   contactId?: string;
   contactName?: string;
-  eventId?: string;
+  // eventId might not be needed anymore if appointment notes aren't fetched here
+  // eventId?: string; 
 }
 
 const PetProfileModal: React.FC<PetProfileModalProps> = ({
@@ -57,36 +62,39 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
   onClose,
   contactId,
   contactName,
-  eventId
+  // eventId removed if not used
 }) => {
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [pets, setPets] = useState<Pet[]>([]);
+  const [pets, setPets] = useState<PetRecord[]>([]); // Use PetRecord type
   const [selectedTab, setSelectedTab] = useState<number>(0);
 
   useEffect(() => {
     if (open && contactId) {
       setLoading(true);
       setError(null);
+      setPets([]); // Clear previous pets
+      setSelectedTab(0); // Reset tab
       
       const fetchPetDetails = async () => {
         try {
-          const data = await getPetDetailsFromContact(contactId, eventId);
-          if (data && data.pets) {
-            setPets(data.pets);
-          } else {
-            setPets([]);
+          // Use the correct function
+          const fetchedPets = await getPetsForContact(contactId);
+          setPets(fetchedPets);
+          if (fetchedPets.length === 0) {
+            // Optional: Set an info message instead of error if needed
+            // setError("No pets found for this contact."); // Use Alert severity="info" instead
           }
         } catch (err: any) {
-          console.error('Error fetching pet details:', err);
+          console.error('Error fetching pet details in modal:', err);
           let message = 'Failed to load pet details';
-          
+          // Keep existing error message extraction logic
           if (err.response && err.response.data && err.response.data.message) {
             message = err.response.data.message;
-          } else if (err.message) {
-            message = err.message;
+          } else if (err.message && typeof err.message === 'string') {
+             // Check if message is a string before assigning
+             message = err.message;
           }
-          
           setError(message);
         } finally {
           setLoading(false);
@@ -94,25 +102,40 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
       };
       
       fetchPetDetails();
+    } else if (!open) {
+       // Reset state when modal closes
+       setLoading(false);
+       setError(null);
+       setPets([]);
+       setSelectedTab(0);
     }
-  }, [open, contactId, eventId]);
+  // Removed eventId from dependency array if not used
+  }, [open, contactId]); 
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setSelectedTab(newValue);
   };
 
-  // Get background color based on pet size
-  const getPetSizeColor = (size: string) => {
-    if (size.toLowerCase().includes('small')) return '#e3f2fd'; // Light blue
-    if (size.toLowerCase().includes('medium')) return '#e8f5e9'; // Light green
-    if (size.toLowerCase().includes('large')) return '#fff8e1'; // Light yellow
-    if (size.toLowerCase().includes('extra large')) return '#ffebee'; // Light red
-    return '#f5f5f5'; // Default light gray
+  // Helper to safely get a property
+  const getProperty = (pet: PetRecord | undefined, key: string): any => {
+    return pet?.properties?.[key];
+  }
+
+  // Get background color based on pet size - use correct key and check existence
+  const getPetSizeColor = (size?: string) => {
+    if (!size || typeof size !== 'string') return '#f5f5f5'; // Check type
+    const lowerSize = size.toLowerCase();
+    if (lowerSize.includes('small')) return '#e3f2fd'; 
+    if (lowerSize.includes('medium')) return '#e8f5e9'; 
+    if (lowerSize.includes('large')) return '#fff8e1'; 
+    if (lowerSize.includes('extra large')) return '#ffebee'; 
+    return '#f5f5f5'; 
   };
 
-  // Get grooming time text
-  const getGroomingTimeText = (time: string) => {
+  // Get grooming time text - use correct key
+  const getGroomingTimeText = (time?: string) => {
     if (!time) return 'Not specified';
+    // Keep existing logic
     if (time === '1') return '1 hour (Quick grooming)';
     if (time === '2') return '2 hours (Standard grooming)';
     if (time === '3') return '3 hours (Extensive grooming)';
@@ -121,228 +144,89 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
 
   // Render content for the selected pet
   const renderPetContent = () => {
-    if (pets.length === 0) {
-      return (
-        <Alert severity="info" sx={{ mt: 2 }}>
-          No pets found for this contact.
-        </Alert>
-      );
-    }
-
     const pet = pets[selectedTab];
     if (!pet) return null;
 
-    const hasAppointmentNotes = pet.isCurrentlyBooked && (pet.bookingNotes || pet.eventNotes);
+    const properties = pet.properties || {}; 
+    const name = getProperty(pet, 'name') || 'Unnamed Pet';
+    const breed = getProperty(pet, 'breed') || 'Unknown Breed';
+
+    // Filter properties for dynamic display 
+    const displayableProperties = Object.entries(properties).filter(([key]) => 
+      !['name', 'breed'].includes(key) // Exclude fields handled in the header
+    );
+
+    // Function to render different value types (excluding profile_picture image rendering)
+    const renderValue = (key: string, value: any) => {
+      if (value === null || value === undefined || value === '') {
+        return 'N/A';
+      }
+      // Handle arrays (e.g., multi-select)
+      if (Array.isArray(value)) {
+        return value.join(', ') || 'N/A';
+      }
+      // Handle simple objects (e.g., maybe a single select stored as object?)
+      if (typeof value === 'object') {
+         // Basic string representation, adjust if needed for specific object types
+         return JSON.stringify(value);
+      }
+      // Default: render primitive values directly
+      return String(value);
+    };
 
     return (
-      <Box sx={{ mt: 2 }}>
+      <Box sx={{ mt: 3 }}> {/* Increased top margin */}
         {/* Pet header */}
         <Paper 
-          elevation={1} 
-          sx={{ 
-            p: 2, 
-            mb: 3, 
-            borderLeft: '4px solid #003087',
-            backgroundColor: 'white',
-            borderRadius: 2
-          }}
+           elevation={1} 
+           sx={{ p: 2, mb: 3, borderLeft: '4px solid #003087', backgroundColor: 'white', borderRadius: 2 }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <Avatar sx={{ bgcolor: '#003087', mr: 2 }}>
-              <PetsIcon />
-            </Avatar>
+            <Avatar sx={{ bgcolor: '#003087', mr: 2 }}><PetsIcon /></Avatar>
             <Box>
-              <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                {pet.name}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {pet.breed}
-              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600 }}>{name}</Typography>
+              <Typography variant="body2" color="text.secondary">{breed}</Typography>
             </Box>
-            
-            {pet.isCurrentlyBooked && (
-              <Chip 
-                label="Current Appointment" 
-                color="primary" 
-                size="small" 
-                sx={{ ml: 'auto' }}
-              />
-            )}
+            {/* Add logic here if you need to display 'isCurrentlyBooked' or similar */}
           </Box>
         </Paper>
 
-        {/* Appointment-specific notes (only show if there are any and this is the booked pet) */}
-        {hasAppointmentNotes && (
-          <Paper 
-            elevation={1} 
-            sx={{ 
-              p: 2, 
-              mb: 3,
-              borderLeft: '4px solid #ff9800', // Orange for appointment notes
-              backgroundColor: '#fff8e1', // Light orange background
-              borderRadius: 2
-            }}
-          >
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2, color: '#e65100' }}>
-              Appointment-Specific Notes
-            </Typography>
-            
-            {pet.eventNotes && (
-              <Box sx={{ mb: 2 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, color: '#e65100' }}>
-                  Event Notes:
-                </Typography>
-                <Typography 
-                  variant="body2" 
-                  sx={{ 
-                    whiteSpace: 'pre-wrap',
-                    p: 1.5,
-                    borderRadius: 1,
-                    bgcolor: 'rgba(255, 255, 255, 0.5)',
-                    border: '1px solid rgba(255, 152, 0, 0.3)'
-                  }}
-                >
-                  {pet.eventNotes}
-                </Typography>
-              </Box>
-            )}
-            
-            {pet.bookingNotes && (
-              <Box>
-                <Typography variant="body2" sx={{ fontWeight: 600, color: '#e65100' }}>
-                  Booking Notes:
-                </Typography>
-                <Typography 
-                  variant="body2" 
-                  sx={{ 
-                    whiteSpace: 'pre-wrap',
-                    p: 1.5,
-                    borderRadius: 1,
-                    bgcolor: 'rgba(255, 255, 255, 0.5)',
-                    border: '1px solid rgba(255, 152, 0, 0.3)'
-                  }}
-                >
-                  {pet.bookingNotes}
-                </Typography>
-              </Box>
-            )}
-          </Paper>
-        )}
+        {/* Generic Pet details grid - Stacked Layout */}
+        <Grid container spacing={2.5}> {/* Increased spacing */}
+          {displayableProperties.map(([key, value]) => {
+            // Special handling for profile picture - render label then image
+            if (key === 'profile_picture') {
+              const fileUrl = Array.isArray(value) && value.length > 0 ? value[0]?.url : (typeof value === 'object' ? value.url : null);
+              return (
+                <Grid item xs={12} sm={6} key={key} sx={{ mb: 1 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary', display: 'block' }}>
+                    {formatKey(key)}:
+                  </Typography>
+                  {fileUrl ? (
+                    <Box sx={{ mt: 0.5, maxWidth: '150px', border: '1px solid #eee', p: 0.5, borderRadius: 1 }}> 
+                      <a href={fileUrl} target="_blank" rel="noopener noreferrer">
+                        <img src={fileUrl} alt="Profile" style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '4px' }} />
+                      </a>
+                    </Box>
+                  ) : (
+                    <Typography variant="body2" sx={{ mt: 0.5 }}>No picture</Typography>
+                  )}
+                </Grid>
+              );
+            }
 
-        {/* Pet details grid */}
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <Paper 
-              elevation={1} 
-              sx={{ 
-                p: 2, 
-                height: '100%',
-                borderRadius: 2
-              }}
-            >
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2, color: '#003087' }}>
-                Physical Characteristics
-              </Typography>
-              <List dense>
-                <ListItem>
-                  <ListItemIcon>
-                    <StraightenIcon />
-                  </ListItemIcon>
-                  <ListItemText 
-                    primary="Size" 
-                    secondary={
-                      <Chip 
-                        label={pet.size || 'Not specified'} 
-                        size="small" 
-                        sx={{ 
-                          bgcolor: getPetSizeColor(pet.size),
-                          fontWeight: 500,
-                          mt: 0.5
-                        }} 
-                      />
-                    }
-                  />
-                </ListItem>
-                <ListItem>
-                  <ListItemIcon>
-                    <ContentCutIcon />
-                  </ListItemIcon>
-                  <ListItemText 
-                    primary="Hair Length" 
-                    secondary={pet.hairLength || 'Not specified'}
-                  />
-                </ListItem>
-                <ListItem>
-                  <ListItemIcon>
-                    <ContentCutIcon />
-                  </ListItemIcon>
-                  <ListItemText 
-                    primary="Hair Thickness" 
-                    secondary={pet.hairThickness || 'Not specified'}
-                  />
-                </ListItem>
-                <ListItem>
-                  <ListItemIcon>
-                    <MedicationIcon />
-                  </ListItemIcon>
-                  <ListItemText 
-                    primary="Immunizations" 
-                    secondary={pet.immunizations || 'Not specified'}
-                  />
-                </ListItem>
-              </List>
-            </Paper>
-          </Grid>
-          
-          <Grid item xs={12} md={6}>
-            <Paper 
-              elevation={1} 
-              sx={{ 
-                p: 2, 
-                height: '100%',
-                borderRadius: 2
-              }}
-            >
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2, color: '#003087' }}>
-                Grooming Information
-              </Typography>
-              <List dense>
-                <ListItem>
-                  <ListItemIcon>
-                    <AccessTimeIcon />
-                  </ListItemIcon>
-                  <ListItemText 
-                    primary="Grooming Time" 
-                    secondary={getGroomingTimeText(pet.time)}
-                  />
-                </ListItem>
-                <ListItem sx={{ alignItems: 'flex-start' }}>
-                  <ListItemIcon sx={{ mt: 0.5 }}>
-                    <DescriptionIcon />
-                  </ListItemIcon>
-                  <ListItemText 
-                    primary="General Notes" 
-                    secondary={
-                      <Typography 
-                        variant="body2" 
-                        color="text.secondary" 
-                        sx={{ 
-                          whiteSpace: 'pre-wrap',
-                          mt: 0.5,
-                          p: 1,
-                          borderLeft: '2px solid #e0e0e0',
-                          bgcolor: '#f5f5f5',
-                          borderRadius: 1
-                        }}
-                      >
-                        {pet.notes || 'No notes available'}
-                      </Typography>
-                    }
-                  />
-                </ListItem>
-              </List>
-            </Paper>
-          </Grid>
+            // Render other key-value pairs
+            return (
+              <Grid item xs={12} sm={6} key={key} sx={{ mb: 1 }}>
+                <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary', display: 'block' }}>
+                  {formatKey(key)}:
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  {renderValue(key, value)} {/* Use renderValue helper */}
+                </Typography>
+              </Grid>
+            );
+          })}
         </Grid>
       </Box>
     );
@@ -359,29 +243,25 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
     >
       <DialogTitle
         id="pet-profile-title"
-        sx={{
-          bgcolor: '#003087',
-          color: 'white',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}
+        sx={{ bgcolor: '#003087', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
       >
         <Typography variant="h6">
           {contactName ? `${contactName}'s Pets` : 'Pet Profiles'}
         </Typography>
       </DialogTitle>
 
-      <DialogContent dividers>
-        {loading ? (
+      <DialogContent dividers sx={{ pt: 2 }}>
+        {loading && (
           <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}>
             <CircularProgress sx={{ color: '#003087' }} />
           </Box>
-        ) : error ? (
+        )}
+        {error && (
           <Alert severity="error" sx={{ my: 2 }}>
             {error}
           </Alert>
-        ) : (
+        )}
+        {!loading && !error && (
           <Box>
             {pets.length > 0 ? (
               <>
@@ -393,37 +273,20 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
                     variant="scrollable"
                     scrollButtons="auto"
                     allowScrollButtonsMobile
-                    sx={{
-                      '& .MuiTab-root': {
-                        minWidth: 120,
-                        fontWeight: 600
-                      },
-                      '& .Mui-selected': {
-                        color: '#003087',
-                      },
-                      '& .MuiTabs-indicator': {
-                        backgroundColor: '#003087',
-                      }
+                    sx={{ 
+                      '& .MuiTab-root': { minWidth: 120, fontWeight: 600, textTransform: 'none' },
+                      '& .Mui-selected': { color: '#003087' },
+                      '& .MuiTabs-indicator': { backgroundColor: '#003087' }
                     }}
                   >
                     {pets.map((pet, index) => (
                       <Tab
-                        key={index}
+                        key={pet.id || index}
                         label={
                           <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                            <PetsIcon sx={{ mr: 1, fontSize: '1rem' }} />
-                            {pet.name}
-                            {pet.isCurrentlyBooked && (
-                              <Box
-                                sx={{
-                                  width: 8,
-                                  height: 8,
-                                  bgcolor: '#4caf50',
-                                  borderRadius: '50%',
-                                  ml: 1
-                                }}
-                              />
-                            )}
+                            <PetsIcon sx={{ mr: 0.5, fontSize: '1rem' }} />
+                            {/* Use safe property access */}
+                            {getProperty(pet, 'name') || `Pet ${index + 1}`}
                           </Box>
                         }
                       />
@@ -433,6 +296,7 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
                 {renderPetContent()}
               </>
             ) : (
+              // Display the info message when pets array is empty after loading
               <Alert severity="info" sx={{ my: 2 }}>
                 No pets found for this contact.
               </Alert>
