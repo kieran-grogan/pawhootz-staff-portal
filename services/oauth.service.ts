@@ -3,7 +3,7 @@ import axios from 'axios';
 // Constants from environment variables using Vite's import.meta.env
 const CLIENT_ID = import.meta.env.VITE_GHL_CLIENT_ID || 'default_client_id_if_not_set';
 const CLIENT_SECRET = import.meta.env.VITE_GHL_CLIENT_SECRET || 'default_client_secret_if_not_set';
-const REDIRECT_URI = import.meta.env.VITE_APP_REDIRECT_URI || 'http://localhost:3000/callback';
+const REDIRECT_URI = import.meta.env.VITE_APP_REDIRECT_URI || 'https://champs-staff-7f975b098be9.herokuapp.com/callback';
 
 // Full scope list (as provided) so we won't need to revisit when features expand
 const REQUIRED_SCOPES = [
