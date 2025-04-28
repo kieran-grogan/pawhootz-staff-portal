@@ -55,7 +55,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
       <Toolbar sx={{ bgcolor: '#003087', justifyContent: 'space-between' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', py: 1 }}>
           <img
-            src="/logo.png"
+            src="https://storage.googleapis.com/msgsndr/mGAU84INytusQO0Fo5P9/media/67dd91d1e4e645daae873fe7.png"
             alt="Champion Dog Products"
             style={{ height: '40px', marginRight: '10px' }}
           />

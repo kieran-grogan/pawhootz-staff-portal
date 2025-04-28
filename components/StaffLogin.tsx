@@ -40,7 +40,7 @@ const StaffLogin: React.FC = () => {
             }}
           >
             <img 
-              src="/logo.png" 
+              src="https://storage.googleapis.com/msgsndr/mGAU84INytusQO0Fo5P9/media/67dd91d1e4e645daae873fe7.png" 
               alt="Champion Dog Products" 
               style={{ 
                 height: '80px', 

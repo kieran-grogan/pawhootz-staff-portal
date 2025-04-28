@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Box, 
   Card, 
@@ -412,6 +412,31 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const [contactData, setContactData] = useState<any>(null);
   const [loadingContact, setLoadingContact] = useState(false);
   
+  // Fetch contact details when the component mounts or contactId changes
+  useEffect(() => {
+    const fetchContactData = async () => {
+      if (event.contactInfo?.id && !contactData) { // Only fetch if ID exists and data isn't already loaded
+        setLoadingContact(true);
+        try {
+          const data = await getContact(event.contactInfo.id);
+          if (data && data.contact) {
+            setContactData(data.contact);
+          } else {
+            console.warn('Contact data not found for ID:', event.contactInfo.id);
+            setContactData(null); // Explicitly set to null if not found
+          }
+        } catch (error) {
+          console.error('Error fetching contact details:', error);
+          setContactData(null); // Set to null on error
+        } finally {
+          setLoadingContact(false);
+        }
+      }
+    };
+
+    fetchContactData();
+  }, [event.contactInfo?.id, contactData]); // Depend on contactId and contactData to prevent re-fetch if data already exists
+
   const startDateTime = new Date(event.startTime);
   const endDateTime = new Date(event.endTime);
   
@@ -513,8 +538,27 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
     setEmailModalOpen(false);
   };
 
-  // Get the contact name from either source
-  const contactName = contactData?.name || event.contactInfo?.name;
+  // Get the contact name from either source, preferring fetched data
+  const getDisplayName = () => {
+    if (loadingContact) {
+      return <CircularProgress size={16} sx={{ ml: 1 }} />;
+    }
+    if (contactData) {
+      const fullName = `${contactData.firstName || ''} ${contactData.lastName || ''}`.trim();
+      return fullName || contactData.name || 'Unknown Client'; // Use full name, fallback to name, then unknown
+    }
+    // Fallback if no contactId or fetch failed
+    return event.contactInfo?.name || 'Unknown Client'; 
+  };
+  
+  // Calculate the display name string to pass to modals
+  const displayNameString = (() => {
+    if (contactData) {
+      const fullName = `${contactData.firstName || ''} ${contactData.lastName || ''}`.trim();
+      return fullName || contactData.name || 'Unknown Client';
+    }
+    return event.contactInfo?.name || 'Unknown Client';
+  })();
   
   // Get contact phone from either source
   const contactPhone = contactData?.phone || event.contactInfo?.phone;
@@ -647,13 +691,13 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
             </Box>
           </Box>
 
-          {(contactName || event.contactInfo?.phone) && (
+          {/* Display Contact Name - Updated Logic */}
+          {(contactId || event.contactInfo?.name) && (
             <Box sx={{ mt: 1 }}>
-              {contactName && (
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                  {contactName}
-                </Typography>
-              )}
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {getDisplayName()}
+              </Typography>
+              {/* Keep phone display as is, potentially update similarly if needed */}
               {event.contactInfo?.phone && (
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   {event.contactInfo.phone}
@@ -687,7 +731,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
         open={notesModalOpen}
         onClose={handleCloseNotesModal}
         contactId={contactId}
-        contactName={contactName}
+        contactName={displayNameString}
       />
 
       {/* Add Note Modal */}
@@ -695,7 +739,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
         open={addNoteModalOpen}
         onClose={handleCloseAddNoteModal}
         contactId={contactId}
-        contactName={contactName}
+        contactName={displayNameString}
         onNoteAdded={() => {
           // Refresh notes if the note modal is also open
           if (notesModalOpen) {
@@ -708,7 +752,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
       <PhoneModal
         open={phoneModalOpen}
         onClose={handleClosePhoneModal}
-        contactName={contactName}
+        contactName={displayNameString}
         phoneNumber={contactPhone}
       />
       
@@ -717,7 +761,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
         open={petProfileModalOpen}
         onClose={handleClosePetProfileModal}
         contactId={contactId}
-        contactName={contactName}
+        contactName={displayNameString}
         eventId={event.id}
       />
 
@@ -726,7 +770,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
         open={smsModalOpen}
         onClose={handleCloseSmsModal}
         contactId={contactId}
-        contactName={contactName}
+        contactName={displayNameString}
         contactPhone={contactPhone}
       />
 
@@ -734,7 +778,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
         open={emailModalOpen}
         onClose={handleCloseEmailModal}
         contactId={contactId}
-        contactName={contactName}
+        contactName={displayNameString}
         contactEmail={contactEmail}
       />
     </>
