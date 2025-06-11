@@ -33,7 +33,23 @@ import { getPetsForContact } from '../services/staff-api.service';
 // Helper function to format snake_case keys into readable labels
 const formatKey = (key: string): string => {
   if (!key) return '';
-  // Replace underscores with spaces and capitalize words
+  
+  // Special handling for icon fields - remove 'icon_' prefix and format nicely
+  if (key.startsWith('icon_')) {
+    const cleanKey = key.replace('icon_', '');
+    return cleanKey
+      .split('_')
+      .map(word => {
+        // Handle special cases for better readability
+        if (word.toLowerCase() === 'gi') return 'GI';
+        if (word.toLowerCase() === 'dnr') return 'DNR';
+        if (word.toLowerCase() === 'ootw') return 'OOTW';
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      })
+      .join(' ');
+  }
+  
+  // Regular field formatting
   return key
     .split('_')
     .map(word => word.charAt(0).toUpperCase() + word.slice(1))
@@ -151,15 +167,43 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
     const breed = getProperty(pet, 'breed') || 'Unknown Breed';
 
     // Filter properties for dynamic display 
-    const displayableProperties = Object.entries(properties).filter(([key]) => 
-      !['name', 'breed'].includes(key) // Exclude fields handled in the header
-    );
+    const displayableProperties = Object.entries(properties).filter(([key, value]) => {
+      // Exclude fields handled in the header
+      if (['name', 'breed'].includes(key)) {
+        return false;
+      }
+      
+      // For icon fields (those starting with 'icon_'), only show if value is 'yes'
+      if (key.startsWith('icon_')) {
+        return value === 'yes' || value === true || value === 'true';
+      }
+      
+      // Show all other non-icon fields
+      return true;
+    });
 
     // Function to render different value types (excluding profile_picture image rendering)
     const renderValue = (key: string, value: any) => {
       if (value === null || value === undefined || value === '') {
         return 'N/A';
       }
+      
+      // Special handling for icon fields that have "yes" values
+      if (key.startsWith('icon_') && (value === 'yes' || value === true || value === 'true')) {
+        return (
+          <Chip 
+            label="Active" 
+            size="small" 
+            sx={{ 
+              bgcolor: '#e8f5e9', 
+              color: '#2e7d32',
+              fontWeight: 600,
+              fontSize: '0.75rem'
+            }} 
+          />
+        );
+      }
+      
       // Handle arrays (e.g., multi-select)
       if (Array.isArray(value)) {
         return value.join(', ') || 'N/A';
@@ -191,8 +235,17 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
         </Paper>
 
         {/* Generic Pet details grid - Stacked Layout */}
-        <Grid container spacing={2.5}> {/* Increased spacing */}
-          {displayableProperties.map(([key, value]) => {
+        {(() => {
+          // Separate icon fields from regular fields for better organization
+          const iconFields = displayableProperties.filter(([key]) => key.startsWith('icon_'));
+          const regularFields = displayableProperties.filter(([key]) => !key.startsWith('icon_'));
+          
+          return (
+            <>
+              {/* Regular Fields */}
+              {regularFields.length > 0 && (
+                <Grid container spacing={2.5} sx={{ mb: 3 }}>
+                  {regularFields.map(([key, value]) => {
             // Special handling for profile picture - render label then image
             if (key === 'profile_picture') {
               const fileUrl = Array.isArray(value) && value.length > 0 ? value[0]?.url : (typeof value === 'object' ? value.url : null);
@@ -214,19 +267,87 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
               );
             }
 
-            // Render other key-value pairs
+            // Render other key-value pairs for regular fields
             return (
               <Grid item xs={12} sm={6} key={key} sx={{ mb: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary', display: 'block' }}>
-                  {formatKey(key)}:
-                </Typography>
-                <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                  {renderValue(key, value)} {/* Use renderValue helper */}
-                </Typography>
+                <Paper 
+                  elevation={0} 
+                  sx={{ 
+                    p: 1.5, 
+                    border: '1px solid #f5f5f5',
+                    borderRadius: 2,
+                    bgcolor: 'white',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <Typography 
+                    variant="caption" 
+                    sx={{ 
+                      fontWeight: 600, 
+                      color: 'text.secondary', 
+                      display: 'block',
+                      mb: 0.5
+                    }}
+                  >
+                    {formatKey(key)}
+                  </Typography>
+                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                    {renderValue(key, value)}
+                  </Typography>
+                </Paper>
               </Grid>
             );
-          })}
-        </Grid>
+                  })}
+                </Grid>
+              )}
+              
+              {/* Special Status Icons */}
+              {iconFields.length > 0 && (
+                <>
+                  <Divider sx={{ my: 3 }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, px: 2 }}>
+                      Special Care & Status
+                    </Typography>
+                  </Divider>
+                  <Grid container spacing={2}>
+                    {iconFields.map(([key, value]) => (
+                      <Grid item xs={12} sm={6} md={4} key={key}>
+                        <Paper 
+                          elevation={1} 
+                          sx={{ 
+                            p: 2, 
+                            border: '1px solid #e8f5e9',
+                            borderRadius: 2,
+                            bgcolor: '#fafffe',
+                            transition: 'all 0.2s ease',
+                            '&:hover': {
+                              boxShadow: 2
+                            }
+                          }}
+                        >
+                          <Typography 
+                            variant="body2" 
+                            sx={{ 
+                              fontWeight: 600, 
+                              color: '#2e7d32', 
+                              display: 'block',
+                              mb: 1
+                            }}
+                          >
+                            {formatKey(key)}
+                          </Typography>
+                          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                            {renderValue(key, value)}
+                          </Box>
+                        </Paper>
+                      </Grid>
+                    ))}
+                  </Grid>
+                </>
+              )}
+            </>
+          );
+        })()}
       </Box>
     );
   };

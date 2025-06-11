@@ -60,6 +60,188 @@ export const getCalendars = async () => {
 };
 
 /**
+ * Get all calendar groups for the authenticated location
+ */
+export const getCalendarGroups = async () => {
+  const locationId = getLocationId();
+  
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+  
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+    
+    const response = await axiosInstance.get(`/calendars/groups`, {
+      params: {
+        locationId: locationId
+      }
+    });
+    
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching calendar groups:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get events for all calendars in the location (admin view)
+ */
+export const getAllLocationEvents = async (startDate: Date, endDate: Date): Promise<any> => {
+  const locationId = getLocationId();
+  
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+  
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+    
+    // Convert dates to timestamps in milliseconds
+    const startTime = startDate.getTime();
+    const endTime = endDate.getTime();
+    
+    // Get all calendars first to fetch events from each
+    const calendarsResponse = await getCalendars();
+    const calendars = calendarsResponse.calendars || [];
+    
+    // Fetch events from all calendars
+    const allEvents = [];
+    for (const calendar of calendars) {
+      try {
+        const params = {
+          locationId: locationId,
+          calendarId: calendar.id,
+          startTime: startTime,
+          endTime: endTime
+        };
+        
+        const response = await axiosInstance.get(`/calendars/events`, { params });
+        
+        if (response.data && response.data.events) {
+          // Add calendar info to each event
+          const eventsWithCalendar = response.data.events.map((event: any) => ({
+            ...event,
+            calendarName: calendar.name,
+            calendarColor: calendar.eventColor || '#039be5'
+          }));
+          allEvents.push(...eventsWithCalendar);
+        }
+      } catch (error) {
+        console.warn(`Error fetching events for calendar ${calendar.id}:`, error);
+        // Continue with other calendars
+      }
+    }
+    
+    return { events: allEvents };
+  } catch (error) {
+    console.error('Error fetching all location events:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get events for a specific calendar
+ */
+export const getCalendarEvents = async (
+  calendarId: string, 
+  startDate: Date, 
+  endDate: Date
+): Promise<any> => {
+  const locationId = getLocationId();
+  
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+  
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+    
+    const params = {
+      locationId: locationId,
+      calendarId: calendarId,
+      startTime: startDate.getTime(),
+      endTime: endDate.getTime()
+    };
+    
+    const response = await axiosInstance.get(`/calendars/events`, { params });
+    
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching calendar events:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get events for a specific group
+ */
+export const getGroupEvents = async (
+  groupId: string, 
+  startDate: Date, 
+  endDate: Date
+): Promise<any> => {
+  const locationId = getLocationId();
+  
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+  
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+    
+    const params = {
+      locationId: locationId,
+      groupId: groupId,
+      startTime: startDate.getTime(),
+      endTime: endDate.getTime()
+    };
+    
+    const response = await axiosInstance.get(`/calendars/events`, { params });
+    
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching group events:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get events for the current user only
+ */
+export const getUserEvents = async (startDate: Date, endDate: Date): Promise<any> => {
+  const locationId = getLocationId();
+  const userId = getUserId();
+  
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+  
+  if (!userId) {
+    throw new Error('User ID not found. Please log in again.');
+  }
+  
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+    
+    const params = {
+      locationId: locationId,
+      userId: userId,
+      startTime: startDate.getTime(),
+      endTime: endDate.getTime()
+    };
+    
+    const response = await axiosInstance.get(`/calendars/events`, { params });
+    
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching user events:', error);
+    throw error;
+  }
+};
+
+/**
  * Get events for the current day
  * @param calendarId Optional ID to filter by specific calendar
  */

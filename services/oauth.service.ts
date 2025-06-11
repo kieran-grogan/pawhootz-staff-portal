@@ -115,6 +115,9 @@ const REQUIRED_SCOPES = [
 const AUTH_URL = 'https://marketplace.gohighlevel.com/oauth/chooselocation';
 const TOKEN_URL = 'https://services.leadconnectorhq.com/oauth/token';
 
+// Track used authorization codes to prevent duplicate requests
+const usedCodes = new Set<string>();
+
 /**
  * Generate the OAuth authorization URL
  */
@@ -134,6 +137,14 @@ export const getAuthorizationUrl = (): string => {
  */
 export const exchangeCodeForToken = async (code: string): Promise<any> => {
   try {
+    // Check if this code has already been used
+    if (usedCodes.has(code)) {
+      throw new Error('Authorization code has already been used');
+    }
+    
+    // Mark the code as used
+    usedCodes.add(code);
+
     // Use URLSearchParams to create form-encoded data rather than JSON
     const params = new URLSearchParams();
     params.append('client_id', CLIENT_ID);
@@ -157,9 +168,22 @@ export const exchangeCodeForToken = async (code: string): Promise<any> => {
     });
 
     console.log('Token exchange successful');
+    
+    // Clean up the used code after successful exchange (optional cleanup after delay)
+    setTimeout(() => {
+      usedCodes.delete(code);
+    }, 60000); // Remove after 1 minute
+    
     return response.data;
   } catch (error: any) {
     console.error('Error exchanging code for token:', error);
+    
+    // Remove from used codes if the error indicates it can be retried
+    // (but not for 400 errors which typically mean the code is invalid/expired)
+    if (error.response?.status !== 400) {
+      usedCodes.delete(code);
+    }
+    
     if (error.response) {
       console.error('Response data:', error.response.data);
       console.error('Response status:', error.response.status);

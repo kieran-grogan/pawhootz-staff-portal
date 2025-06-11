@@ -10,20 +10,19 @@ const OAuthCallback: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { setAuth } = useStaffAuth();
-  const isProcessing = useRef<boolean>(false); // Ref to track processing state
+  const hasProcessed = useRef<boolean>(false); // Track if we've already processed
+  const isProcessing = useRef<boolean>(false); // Track if processing is in progress
 
   useEffect(() => {
     const handleCallback = async () => {
-      // Prevent re-running if already processing, processed, or errored
-      if (isProcessing.current || !loading || error) {
+      // Prevent re-running if already processed or processing
+      if (hasProcessed.current || isProcessing.current) {
         return;
       }
 
       isProcessing.current = true; // Mark as processing
 
       try {
-        setLoading(true); // Keep loading true until success redirect or error
-
         // Get the authorization code from the URL parameters
         const queryParams = new URLSearchParams(location.search);
         const code = queryParams.get('code');
@@ -57,6 +56,12 @@ const OAuthCallback: React.FC = () => {
         // Update the authentication state
         setAuth(true);
         
+        // Mark as successfully processed
+        hasProcessed.current = true;
+        
+        // Clear the URL parameters to prevent re-processing on navigation
+        window.history.replaceState({}, document.title, window.location.pathname);
+        
         // Redirect to the dashboard
         setTimeout(() => {
           navigate('/dashboard');
@@ -84,13 +89,14 @@ const OAuthCallback: React.FC = () => {
         
         setError(errorMessage);
         setLoading(false);
+        hasProcessed.current = true; // Mark as processed (even if failed)
       } finally {
         isProcessing.current = false; // Mark processing finished
       }
     };
     
     handleCallback();
-  }, [location, navigate, setAuth, loading, error]); // Keep dependencies, ref prevents multiple calls
+  }, [location.search, navigate, setAuth]); // Include necessary dependencies but refs prevent duplicate calls
 
   const handleRetry = () => {
     window.location.href = '/login';

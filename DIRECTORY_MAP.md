@@ -26,6 +26,7 @@ A secure, internal web portal that allows Champion Dog Products staff to authent
 | **F-06** | Pet profile modal for quick customer context. |
 | **F-07** | Calendar page/view (stubbed; to be implemented). |
 | **F-08** | Robust error handling during OAuth flow with retry. |
+| **F-09** | Pet status icons on appointment cards showing key information. |
 
 ### 1.4 Non-Functional Requirements
 | Category | Requirement |
@@ -99,7 +100,9 @@ A secure, internal web portal that allows Champion Dog Products staff to authent
 │   ├── NotesModal.tsx
 │   ├── EventTimeline.tsx
 │   ├── EventCard.tsx
-│   └── AddNoteModal.tsx
+│   ├── AddNoteModal.tsx
+│   ├── CalendarView.tsx
+│   └── PetIcons.tsx
 ├── contexts
 │   └── StaffAuthContext.tsx
 ├── pages
@@ -109,7 +112,8 @@ A secure, internal web portal that allows Champion Dog Products staff to authent
 │   └── callback.tsx
 ├── services
 │   ├── oauth.service.ts
-│   └── staff-api.service.ts
+│   ├── staff-api.service.ts
+│   └── pet-icons.service.ts
 ├── src
 │   ├── main.tsx
 │   ├── App.tsx
@@ -131,14 +135,26 @@ _Status legend →_ **[ ] pending** · **[x] complete**
 | T-04 | `src/main.tsx` | Vite entry – mounts `<App />` | [x] |
 | T-05 | `src/App.tsx` | App routes (login, dashboard, calendar, callback) | [x] |
 | T-06 | `pages/calendar.tsx` | Calendar page component | [x] |
-| T-07 | `components/CalendarView.tsx` | Calendar UI | [ ] |
+| T-07 | `components/CalendarView.tsx` | Modern calendar UI with mobile-first design | [x] |
 | T-08 | `contexts/StaffAuthContext.tsx` | Auth context & token refresh | [x] |
 | T-09 | `services/oauth.service.ts` | OAuth utilities | [x] |
-| T-10 | `services/staff-api.service.ts` | Staff API wrapper | [x] |
-| T-11 | `.env.example` | Sample environment variables | [ ] |
-| T-12 | `.husky/pre-commit` | Pre-commit hook → gen dirmap + lint | [ ] |
-| T-13 | `scripts/gen-dirmap.js` | Node script to rebuild map | [ ] |
+| T-10 | `services/staff-api.service.ts` | Staff API functions | [x] |
+| T-11 | `components/StaffLayout.tsx` | Modern app layout with mobile navigation | [x] |
+| T-12 | `components/StaffLogin.tsx` | Modern login page with animations | [x] |
+| T-13 | `pages/dashboard.tsx` | Modern dashboard with stats cards and task management | [x] |
 | T-14 | `README.md` | Setup & run instructions | [ ] |
+| T-15 | `components/OAuthCallback.tsx` | Fix OAuth callback duplicate requests in React StrictMode | [x] |
+| T-16 | `services/staff-api.service.ts` | Enhanced calendar API functions (admin view, groups, filters) | [x] |
+| T-17 | **UI/UX Modernization** | Complete mobile-first redesign with contemporary patterns | [x] |
+| T-18 | `components/StaffLayout.tsx` | Mobile-first navigation with gradients and animations | [x] |
+| T-19 | `components/StaffLogin.tsx` | Modern login with floating animations and features list | [x] |
+| T-20 | `components/CalendarView.tsx` | Advanced calendar with filters, animations, and responsive design | [x] |
+| T-21 | `pages/dashboard.tsx` | Modern dashboard with stats cards, task management, and timeline | [x] |
+| T-22 | `components/EventTimeline.tsx` | Modern timeline with enhanced visual hierarchy and animations | [x] |
+| T-23 | `components/PetIcons.tsx` | Pet status icons component with Gingr-style indicators | [x] |
+| T-24 | `services/pet-icons.service.ts` | Pet data fetching and appointment-pet matching logic | [x] |
+| T-25 | `components/EventCard.tsx` | Enhanced appointment cards with pet icons integration | [x] |
+| T-26 | `components/PetProfileModal.tsx` | Enhanced pet profile modal with icon field filtering (show only "yes" values) | [x] |
 
 > When a task is finished:
 > 1. **Move status** → `[x]`,  
@@ -164,11 +180,46 @@ _Status legend →_ **[ ] pending** · **[x] complete**
 ---
 
 ## 5. Next Steps
-1. Scaffold build system (tasks T-01 → T-05).  
-2. Implement Calendar components (T-06, T-07).  
-3. Create env sample + security hardening (T-11).  
-4. Add automation scripts & hooks (T-12, T-13).  
-5. Publish **README.md** with full installation guide (T-14).
+1. **Pet Icon Schema Implementation**: Add icon fields to the pet custom object schema in GoHighLevel to match the Gingr system icons.
+2. **Field Mapping Configuration**: Update the pet-icons service with the actual field names once the icon fields are added to the pet schema.
+3. **Calendar View Integration**: Add pet icons to calendar appointment displays.
+4. **Testing & Validation**: Test the pet name extraction and matching logic with real appointment data.
+5. **Performance Optimization**: Implement proper caching and error handling for pet data fetching.
+
+## 6. Recent Updates
+- **Pet Profile Modal Enhancement**: Successfully implemented filtering for icon fields to only display those with "yes" values, significantly cleaning up the UI by hiding unnecessary "no" values.
+
+---
+
+## 7. Pet Icons Implementation Notes
+
+### 7.1 Current Status
+The pet icons system has been implemented with the following components:
+- **PetIcons Component**: Displays pet status icons based on the Gingr system images
+- **Pet Icons Service**: Handles pet-appointment matching and data fetching
+- **EventCard Integration**: Shows pet icons on appointment cards
+
+### 7.2 Icon Categories Implemented
+Based on the Gingr system images provided:
+- **Time-based**: Two Hour Dog, One Hour Dog, Three Hour Dog, Four Hour Dog
+- **Behavioral**: Fighter, Small Dog Play Group, Large Dog Playgroup, Humper Status
+- **Training/Services**: First Time Grooming, Training Client, Board and Train, Yellow Training
+- **Special Care**: Needs to be Muzzled, Needs Meds, Needs to be Cage Dry, Medical conditions
+- **Status/Alerts**: Yellow Flagged, Red Flagged, Late to Appointments, No Call No Show
+- **Special Services**: Discount, Gets a Kong, Gets a Treat, Rewards Member
+- **Accommodation**: No Bed/Blanket, Grooming Waitlist, Mobile Waitlist
+
+### 6.3 Technical Implementation
+- **Smart Pet Matching**: Extracts pet names from appointment titles and matches to associated pets
+- **Caching System**: Reduces API calls by caching pet data and associations
+- **Multiple Display Variants**: Chip, icon, and minimal display options
+- **Responsive Design**: Adapts to different screen sizes and contexts
+
+### 6.4 Configuration Required
+To complete the implementation, the following schema additions are needed in GoHighLevel:
+1. Add boolean/text fields to the `custom_objects.pets` schema for each icon type
+2. Update the field mapping in `pet-icons.service.ts` with actual field names
+3. Configure the pet association system if not already set up
 
 ---
 

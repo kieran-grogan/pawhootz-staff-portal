@@ -17,7 +17,8 @@ import {
   Button,
   Link,
   TextField,
-  CircularProgress
+  CircularProgress,
+  Stack
 } from '@mui/material';
 import { format } from 'date-fns';
 import PersonIcon from '@mui/icons-material/Person';
@@ -31,7 +32,9 @@ import EmailIcon from '@mui/icons-material/Email';
 import NotesModal from './NotesModal';
 import AddNoteModal from './AddNoteModal';
 import PetProfileModal from './PetProfileModal';
+import PetIcons from './PetIcons';
 import { getContact, sendSmsToContact, sendEmailToContact } from '../services/staff-api.service';
+import { findMatchingPetForAppointment, petHasActiveIcons, PetForAppointment } from '../services/pet-icons.service';
 
 // Add new PhoneModal component within the same file
 interface PhoneModalProps {
@@ -412,6 +415,11 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const [contactData, setContactData] = useState<any>(null);
   const [loadingContact, setLoadingContact] = useState(false);
   
+  // New state for pet data
+  const [petForAppointment, setPetForAppointment] = useState<PetForAppointment | null>(null);
+  const [loadingPetData, setLoadingPetData] = useState(false);
+  const [petDataError, setPetDataError] = useState<string | null>(null);
+  
   // Fetch contact details when the component mounts or contactId changes
   useEffect(() => {
     const fetchContactData = async () => {
@@ -436,6 +444,30 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
 
     fetchContactData();
   }, [event.contactInfo?.id, contactData]); // Depend on contactId and contactData to prevent re-fetch if data already exists
+
+  // Fetch pet data for the appointment
+  useEffect(() => {
+    const fetchPetData = async () => {
+      const contactId = event.contactInfo?.id || event.contactId;
+      if (!contactId || !event.title) return;
+      
+      setLoadingPetData(true);
+      setPetDataError(null);
+      
+      try {
+        const matchedPet = await findMatchingPetForAppointment(contactId, event.title);
+        setPetForAppointment(matchedPet);
+      } catch (error) {
+        console.error('Error fetching pet data for appointment:', error);
+        setPetDataError('Failed to load pet information');
+        setPetForAppointment(null);
+      } finally {
+        setLoadingPetData(false);
+      }
+    };
+
+    fetchPetData();
+  }, [event.contactInfo?.id, event.contactId, event.title]);
 
   const startDateTime = new Date(event.startTime);
   const endDateTime = new Date(event.endTime);
@@ -565,6 +597,15 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
   
   // Get contact email from either source
   const contactEmail = contactData?.email || event.contactInfo?.email;
+
+  // Check if we should show pet icons
+  const shouldShowPetIcons = petForAppointment && 
+                           petForAppointment.petData && 
+                           petHasActiveIcons(petForAppointment.petData);
+
+  // Show pet name indicator if we have a matched pet
+  const petNameIndicator = petForAppointment?.isMatched && petForAppointment.petData ? 
+    (petForAppointment.petData.name || petForAppointment.petData.pet_name || petForAppointment.petData.properties?.name) : null;
   
   return (
     <>
@@ -584,7 +625,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
       >
         <CardContent sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
               <Typography variant="h6" sx={{ fontWeight: 600 }}>
                 {event.title}
               </Typography>
@@ -604,6 +645,48 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
                   }} 
                 />
               </Box>
+
+              {/* Pet Icons Section */}
+              {shouldShowPetIcons && (
+                <Box sx={{ mb: 1 }}>
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    {loadingPetData ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <CircularProgress size={16} />
+                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                          Loading pet info...
+                        </Typography>
+                      </Box>
+                    ) : petDataError ? (
+                      <Typography variant="caption" sx={{ color: 'error.main' }}>
+                        {petDataError}
+                      </Typography>
+                    ) : (
+                      <>
+                        {petNameIndicator && (
+                          <Chip
+                            label={`🐕 ${petNameIndicator}`}
+                            size="small"
+                            sx={{
+                              backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                              color: '#2e7d32',
+                              border: '1px solid rgba(76, 175, 80, 0.3)',
+                              fontWeight: 600,
+                              fontSize: '0.7rem'
+                            }}
+                          />
+                        )}
+                        <PetIcons 
+                          petData={petForAppointment.petData} 
+                          size="small"
+                          maxIcons={4}
+                          variant="minimal"
+                        />
+                      </>
+                    )}
+                  </Stack>
+                </Box>
+              )}
             </Box>
             
             <Box sx={{ display: 'flex', alignItems: 'center' }}>
