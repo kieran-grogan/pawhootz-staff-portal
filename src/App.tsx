@@ -4,9 +4,10 @@ import LoginPage from '../pages/login';
 import DashboardPage from '../pages/dashboard';
 import CalendarPage from '../pages/calendar';
 import CallbackPage from '../pages/callback';
-import { StaffRole, useStaffAuth } from './contexts/StaffAuthContext';
+import { StaffRole, useStaffAuth } from '@/contexts/StaffAuthContext';
 import RoleChooser from './pages/RoleChooser';
 import FrontDeskPage from './pages/FrontDesk';
+import FrontDeskErrorBoundary from '@/components/FrontDeskErrorBoundary';
 
 interface RequireAuthProps {
   children: React.ReactNode;
@@ -72,7 +73,9 @@ const App: React.FC = () => (
       path="/frontdesk"
       element={
         <RequireAuth requireRole="frontdesk">
-          <FrontDeskPage />
+          <FrontDeskErrorBoundary>
+            <FrontDeskPage />
+          </FrontDeskErrorBoundary>
         </RequireAuth>
       }
     />

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Chip, Skeleton, Stack, Tooltip } from '@mui/material';
-import type { Pet } from '../../services/staff-api.service';
+import type { Pet } from '@/services/staff-api.service';
 
 interface PetChipsProps {
   pets: Pet[];

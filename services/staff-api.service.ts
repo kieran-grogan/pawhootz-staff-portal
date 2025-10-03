@@ -1,6 +1,6 @@
 import api from './http';
 import { getLocationId, getTokens } from './oauth.service';
-import { CustomFieldValue } from '../src/types/api.types';
+import { CustomFieldValue } from '@/types/api.types';
 
 export type Pet = {
   id: string;

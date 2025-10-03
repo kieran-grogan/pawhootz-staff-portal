@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Box, CircularProgress, Typography, Container, Alert, Button, Link } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { exchangeCodeForToken, saveTokens } from '../services/oauth.service';
-import { StaffRole, useStaffAuth } from '../src/contexts/StaffAuthContext';
+import { exchangeCodeForToken, saveTokens } from '@/services/oauth.service';
+import { StaffRole, useStaffAuth } from '@/contexts/StaffAuthContext';
 
 const OAuthCallback: React.FC = () => {
   const [error, setError] = useState<string | null>(null);

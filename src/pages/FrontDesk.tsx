@@ -27,11 +27,11 @@ import EmailIcon from '@mui/icons-material/Email';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import { format, endOfDay, startOfDay } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
-import { useStaffAuth } from '../contexts/StaffAuthContext';
-import StatusBadge, { AppointmentStatus } from '../components/StatusBadge';
-import PetChips from '../components/PetChips';
-import AddNoteModal from '../../components/AddNoteModal';
-import TaskDrawer from '../components/TaskDrawer';
+import { useStaffAuth } from '@/contexts/StaffAuthContext';
+import StatusBadge, { AppointmentStatus } from '@/components/StatusBadge';
+import PetChips from '@/components/PetChips';
+import AddNoteModal from '@/components/AddNoteModal';
+import TaskDrawer from '@/components/TaskDrawer';
 import {
   ContactNote,
   Pet,
@@ -42,7 +42,7 @@ import {
   getContactNotes,
   getContactPetAssociations,
   getPetRecord
-} from '../../services/staff-api.service';
+} from '@/services/staff-api.service';
 
 interface FrontDeskAppointment {
   eventId: string;

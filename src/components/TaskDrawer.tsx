@@ -25,7 +25,7 @@ import {
   createContactTask,
   getContactTasks,
   updateTaskCompletedStatus
-} from '../../services/staff-api.service';
+} from '@/services/staff-api.service';
 
 type TaskState = {
   open: StaffTask[];

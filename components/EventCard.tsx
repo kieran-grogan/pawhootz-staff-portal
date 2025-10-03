@@ -33,8 +33,8 @@ import NotesModal from './NotesModal';
 import AddNoteModal from './AddNoteModal';
 import PetProfileModal from './PetProfileModal';
 import PetIcons from './PetIcons';
-import { getContact, sendSmsToContact, sendEmailToContact } from '../services/staff-api.service';
-import { findMatchingPetForAppointment, petHasActiveIcons, PetForAppointment } from '../services/pet-icons.service';
+import { getContact, sendSmsToContact, sendEmailToContact } from '@/services/staff-api.service';
+import { findMatchingPetForAppointment, petHasActiveIcons, PetForAppointment } from '@/services/pet-icons.service';
 
 // Add new PhoneModal component within the same file
 interface PhoneModalProps {
