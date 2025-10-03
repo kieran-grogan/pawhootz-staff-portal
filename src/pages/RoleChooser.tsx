@@ -73,7 +73,7 @@ const RoleChooser: React.FC = () => {
   }, [navigate, role]);
 
   const backgroundGradient = useMemo(
-    () => `linear-gradient(165deg, ${theme.palette.grey[100]} 0%, ${theme.palette.background.default} 55%, #ffffff 100%)`,
+    () => `linear-gradient(165deg, ${theme.palette.grey?.[100] || '#f5f5f5'} 0%, ${theme.palette.background?.default || '#fafafa'} 55%, #ffffff 100%)`,
     [theme]
   );
 
@@ -120,15 +120,15 @@ const RoleChooser: React.FC = () => {
                       <Stack direction="row" spacing={2} alignItems="center">
                         <Box
                           sx={{
-                            bgcolor: (theme) => theme.palette.primary.light,
-                            color: (theme) => theme.palette.primary.contrastText,
+                            bgcolor: (theme) => theme.palette.primary?.light || '#004ca3',
+                            color: (theme) => theme.palette.primary?.contrastText || '#ffffff',
                             width: 52,
                             height: 52,
                             borderRadius: 2,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            boxShadow: (theme) => theme.shadows[2]
+                            boxShadow: (theme) => theme.shadows?.[2] || '0px 3px 1px -2px rgba(0,0,0,0.2)'
                           }}
                         >
                           {iconByRole[option]}

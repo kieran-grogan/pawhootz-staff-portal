@@ -550,7 +550,7 @@ const FrontDeskPage: React.FC = () => {
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
                 <Chip
                   variant="outlined"
-                  color="inherit"
+                  color="default"
                   icon={<PetsIcon sx={{ color: 'inherit !important' }} />}
                   label={`${appointmentStats.total} appointments`}
                   sx={{
@@ -563,7 +563,7 @@ const FrontDeskPage: React.FC = () => {
                 {lastUpdatedLabel && (
                   <Chip
                     variant="outlined"
-                    color="inherit"
+                    color="default"
                     icon={<ScheduleIcon sx={{ color: 'inherit !important' }} />}
                     label={`Updated ${lastUpdatedLabel}`}
                     sx={{

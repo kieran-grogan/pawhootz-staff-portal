@@ -4,18 +4,23 @@ import App from './App';
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { StaffAuthProvider } from '@/contexts/StaffAuthContext';
+import ErrorBoundary from './components/ErrorBoundary';
 import theme from './theme';
+// Import custom element guard to prevent redefinition errors
+import './utils/customElementGuard';
 
 const rootElement = document.getElementById('root')!;
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <ThemeProvider theme={theme}>
-      <BrowserRouter>
-        <StaffAuthProvider>
-          <App />
-        </StaffAuthProvider>
-      </BrowserRouter>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider theme={theme}>
+        <BrowserRouter>
+          <StaffAuthProvider>
+            <App />
+          </StaffAuthProvider>
+        </BrowserRouter>
+      </ThemeProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 ); 

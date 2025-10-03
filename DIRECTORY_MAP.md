@@ -117,8 +117,21 @@ A secure, internal web portal that allows Champion Dog Products staff to authent
 ├── src
 │   ├── main.tsx
 │   ├── App.tsx
-│   └── types
-│       └── api.types.ts
+│   ├── theme.ts
+│   ├── components
+│   │   ├── ErrorBoundary.tsx
+│   │   ├── PetChips.tsx
+│   │   ├── StatusBadge.tsx
+│   │   └── TaskDrawer.tsx
+│   ├── contexts
+│   │   └── StaffAuthContext.tsx
+│   ├── pages
+│   │   ├── FrontDesk.tsx
+│   │   └── RoleChooser.tsx
+│   ├── types
+│   │   └── api.types.ts
+│   └── utils
+│       └── customElementGuard.ts
 └── DIRECTORY_MAP.md (this file)
 ```
 
@@ -188,6 +201,11 @@ _Status legend →_ **[ ] pending** · **[x] complete**
 
 ## 6. Recent Updates
 - **Pet Profile Modal Enhancement**: Successfully implemented filtering for icon fields to only display those with "yes" values, significantly cleaning up the UI by hiding unnecessary "no" values.
+- **Bug Fix - Console Errors**: Fixed critical runtime errors causing blank redirect screens:
+  - **Theme Configuration**: Enhanced MUI theme with complete palette structure to prevent `contrastText` undefined errors
+  - **Custom Element Guard**: Added protection against `mce-autosize-textarea` redefinition conflicts
+  - **Error Boundary**: Implemented comprehensive error boundary for graceful error handling
+  - **Safe Theme Access**: Updated components to use safe theme property access patterns
 
 ---
 

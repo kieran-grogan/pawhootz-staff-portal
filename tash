@@ -1,0 +1,114 @@
+[1mdiff --git a/src/App.tsx b/src/App.tsx[m
+[1mindex f326855..5a71988 100644[m
+[1m--- a/src/App.tsx[m
+[1m+++ b/src/App.tsx[m
+[36m@@ -1,25 +1,85 @@[m
+ import React from 'react';[m
+[31m-import { Routes, Route, Navigate } from 'react-router-dom';[m
+[32m+[m[32mimport { Navigate, Route, Routes } from 'react-router-dom';[m
+ import LoginPage from '../pages/login';[m
+ import DashboardPage from '../pages/dashboard';[m
+ import CalendarPage from '../pages/calendar';[m
+ import CallbackPage from '../pages/callback';[m
+[31m-import { useStaffAuth } from '../contexts/StaffAuthContext';[m
+[32m+[m[32mimport { StaffRole, useStaffAuth } from './contexts/StaffAuthContext';[m
+[32m+[m[32mimport RoleChooser from './pages/RoleChooser';[m
+[32m+[m[32mimport FrontDeskPage from './pages/FrontDesk';[m
+ [m
+[31m-const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {[m
+[31m-  const { isLoggedIn } = useStaffAuth();[m
+[31m-  return isLoggedIn ? <>{children}</> : <Navigate to="/login" replace />;[m
+[32m+[m[32minterface RequireAuthProps {[m
+[32m+[m[32m  children: React.ReactNode;[m
+[32m+[m[32m  requireRole?: StaffRole | StaffRole[];[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mconst resolveRoleArray = (role: StaffRole | StaffRole[] | undefined): StaffRole[] | undefined => {[m
+[32m+[m[32m  if (!role) {[m
+[32m+[m[32m    return undefined;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  return Array.isArray(role) ? role : [role];[m
+[32m+[m[32m};[m
+[32m+[m
+[32m+[m[32mconst homePathForRole = (role: StaffRole | null): string => {[m
+[32m+[m[32m  if (role === 'frontdesk') {[m
+[32m+[m[32m    return '/frontdesk';[m
+[32m+[m[32m  }[m
+[32m+[m[32m  if (role === 'groomer') {[m
+[32m+[m[32m    return '/dashboard';[m
+[32m+[m[32m  }[m
+[32m+[m[32m  return '/select-role';[m
+[32m+[m[32m};[m
+[32m+[m
+[32m+[m[32mconst RequireAuth: React.FC<RequireAuthProps> = ({ children, requireRole }) => {[m
+[32m+[m[32m  const { isLoggedIn, role } = useStaffAuth();[m
+[32m+[m
+[32m+[m[32m  if (!isLoggedIn) {[m
+[32m+[m[32m    return <Navigate to="/login" replace />;[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  const allowedRoles = resolveRoleArray(requireRole);[m
+[32m+[m[32m  if (allowedRoles && (!role || !allowedRoles.includes(role))) {[m
+[32m+[m[32m    return <Navigate to={homePathForRole(role)} replace />;[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  return <>{children}</>;[m
+[32m+[m[32m};[m
+[32m+[m
+[32m+[m[32mconst HomeRedirect: React.FC = () => {[m
+[32m+[m[32m  const { isLoggedIn, role } = useStaffAuth();[m
+[32m+[m
+[32m+[m[32m  if (!isLoggedIn) {[m
+[32m+[m[32m    return <Navigate to="/login" replace />;[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  return <Navigate to={homePathForRole(role)} replace />;[m
+ };[m
+ [m
+ const App: React.FC = () => ([m
+   <Routes>[m
+[31m-    <Route path="/" element={<Navigate to="/login" replace />} />[m
+[32m+[m[32m    <Route path="/" element={<HomeRedirect />} />[m
+     <Route path="/login" element={<LoginPage />} />[m
+     <Route path="/callback" element={<CallbackPage />} />[m
+     <Route[m
+[31m-      path="/dashboard"[m
+[32m+[m[32m      path="/select-role"[m
+       element={[m
+         <RequireAuth>[m
+[32m+[m[32m          <RoleChooser />[m
+[32m+[m[32m        </RequireAuth>[m
+[32m+[m[32m      }[m
+[32m+[m[32m    />[m
+[32m+[m[32m    <Route[m
+[32m+[m[32m      path="/frontdesk"[m
+[32m+[m[32m      element={[m
+[32m+[m[32m        <RequireAuth requireRole="frontdesk">[m
+[32m+[m[32m          <FrontDeskPage />[m
+[32m+[m[32m        </RequireAuth>[m
+[32m+[m[32m      }[m
+[32m+[m[32m    />[m
+[32m+[m[32m    <Route[m
+[32m+[m[32m      path="/dashboard"[m
+[32m+[m[32m      element={[m
+[32m+[m[32m        <RequireAuth requireRole="groomer">[m
+           <DashboardPage />[m
+         </RequireAuth>[m
+       }[m
+[36m@@ -27,7 +87,7 @@[m [mconst App: React.FC = () => ([m
+     <Route[m
+       path="/calendar"[m
+       element={[m
+[31m-        <RequireAuth>[m
+[32m+[m[32m        <RequireAuth requireRole={['groomer', 'frontdesk']}>[m
+           <CalendarPage />[m
+         </RequireAuth>[m
+       }[m
+[36m@@ -36,4 +96,4 @@[m [mconst App: React.FC = () => ([m
+   </Routes>[m
+ );[m
+ [m
+[31m-export default App; [m
+\ No newline at end of file[m
+[32m+[m[32mexport default App;[m
+\ No newline at end of file[m

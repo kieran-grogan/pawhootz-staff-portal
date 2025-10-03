@@ -2,11 +2,50 @@ import { alpha, createTheme } from '@mui/material/styles';
 
 export const theme = createTheme({
   palette: {
+    mode: 'light',
     primary: {
       main: '#003087',
       light: '#004ca3',
       dark: '#002766',
       contrastText: '#ffffff'
+    },
+    secondary: {
+      main: '#f50057',
+      light: '#ff5983',
+      dark: '#c51162',
+      contrastText: '#ffffff'
+    },
+    error: {
+      main: '#d32f2f',
+      light: '#ef5350',
+      dark: '#c62828',
+      contrastText: '#ffffff'
+    },
+    warning: {
+      main: '#ed6c02',
+      light: '#ff9800',
+      dark: '#e65100',
+      contrastText: '#ffffff'
+    },
+    info: {
+      main: '#0288d1',
+      light: '#03a9f4',
+      dark: '#01579b',
+      contrastText: '#ffffff'
+    },
+    success: {
+      main: '#2e7d32',
+      light: '#4caf50',
+      dark: '#1b5e20',
+      contrastText: '#ffffff'
+    },
+    background: {
+      default: '#fafafa',
+      paper: '#ffffff'
+    },
+    text: {
+      primary: 'rgba(0, 0, 0, 0.87)',
+      secondary: 'rgba(0, 0, 0, 0.6)'
     }
   },
   shape: {
