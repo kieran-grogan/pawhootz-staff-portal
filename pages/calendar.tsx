@@ -6,7 +6,7 @@ import { Typography } from '@mui/material';
 const CalendarPage: React.FC = () => {
   return (
     <StaffLayout>
-      <Typography variant="h5" sx={{ mb: 2, color: '#003087' }}>
+      <Typography variant="h5" sx={{ mb: 2, color: 'primary.main' }}>
         Staff Calendar
       </Typography>
       <CalendarView />

@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Box, CircularProgress, Typography, Container, Alert, Button, Link } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { exchangeCodeForToken, saveTokens } from '../services/oauth.service';
-import { useStaffAuth } from '../contexts/StaffAuthContext';
+import { StaffRole, useStaffAuth } from '../src/contexts/StaffAuthContext';
 
 const OAuthCallback: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
@@ -62,10 +62,16 @@ const OAuthCallback: React.FC = () => {
         // Clear the URL parameters to prevent re-processing on navigation
         window.history.replaceState({}, document.title, window.location.pathname);
         
-        // Redirect to the dashboard
+        const storedRole = localStorage.getItem('staff_role') as StaffRole | null;
+        const roleTarget = storedRole === 'frontdesk'
+          ? '/frontdesk'
+          : storedRole === 'groomer'
+            ? '/dashboard'
+            : '/select-role';
+
         setTimeout(() => {
-          navigate('/dashboard');
-        }, 1500);
+          navigate(roleTarget);
+        }, 800);
       } catch (err: any) {
         console.error('OAuth callback error:', err);
         
@@ -113,7 +119,7 @@ const OAuthCallback: React.FC = () => {
       }}>
         {loading ? (
           <>
-            <CircularProgress size={60} sx={{ mb: 3, color: '#003087' }} />
+            <CircularProgress size={60} color="primary" sx={{ mb: 3 }} />
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 500 }}>
               Completing authentication...
             </Typography>

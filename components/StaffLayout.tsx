@@ -22,7 +22,7 @@ import {
   Paper
 } from '@mui/material';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { useStaffAuth } from '../contexts/StaffAuthContext';
+import { useStaffAuth } from '../src/contexts/StaffAuthContext';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import LogoutIcon from '@mui/icons-material/Logout';
