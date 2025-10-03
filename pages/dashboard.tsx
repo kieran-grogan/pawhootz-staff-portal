@@ -52,14 +52,14 @@ import {
 } from '@mui/icons-material';
 import StaffLayout from '../components/StaffLayout';
 import EventTimeline from '../components/EventTimeline';
-import { useStaffAuth } from '../src/contexts/StaffAuthContext';
+import { useStaffAuth } from '@/contexts/StaffAuthContext';
 import {
   getTodayEvents,
   getCalendars,
   getTasks,
   updateTaskCompletedStatus,
   StaffTask
-} from '../services/staff-api.service';
+} from '@/services/staff-api.service';
 import { format } from 'date-fns';
 
 // Additional type definitions

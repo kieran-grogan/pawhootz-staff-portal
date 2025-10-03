@@ -12,7 +12,7 @@ import {
   Paper,
   IconButton
 } from '@mui/material';
-import { getContactNotes } from '../services/staff-api.service';
+import { getContactNotes } from '@/services/staff-api.service';
 import { format } from 'date-fns';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';

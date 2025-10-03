@@ -21,7 +21,7 @@ import FrontDeskIcon from '@mui/icons-material/Storefront';
 import GroomerIcon from '@mui/icons-material/ContentCut';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import { StaffRole, useStaffAuth } from '../contexts/StaffAuthContext';
+import { StaffRole, useStaffAuth } from '@/contexts/StaffAuthContext';
 
 const roleRouteMap: Record<StaffRole, string> = {
   frontdesk: '/frontdesk',

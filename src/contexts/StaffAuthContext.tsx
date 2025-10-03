@@ -7,7 +7,7 @@ import React, {
   useMemo,
   useState
 } from 'react';
-import { clearTokens, getTokens, isAuthenticated } from '../../services/oauth.service';
+import { clearTokens, getTokens, isAuthenticated } from '@/services/oauth.service';
 
 export type StaffRole = 'frontdesk' | 'groomer';
 

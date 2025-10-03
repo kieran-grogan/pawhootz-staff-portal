@@ -11,7 +11,7 @@ import {
   CircularProgress,
   Alert
 } from '@mui/material';
-import { createContactNote } from '../services/staff-api.service';
+import { createContactNote } from '@/services/staff-api.service';
 
 interface AddNoteModalProps {
   open: boolean;

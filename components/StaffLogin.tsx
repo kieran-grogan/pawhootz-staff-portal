@@ -20,7 +20,7 @@ import {
   ArrowForward,
   Verified
 } from '@mui/icons-material';
-import { getAuthorizationUrl } from '../services/oauth.service';
+import { getAuthorizationUrl } from '@/services/oauth.service';
 
 const StaffLogin: React.FC = () => {
   const theme = useTheme();

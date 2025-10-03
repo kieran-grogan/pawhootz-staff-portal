@@ -28,7 +28,7 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import MedicationIcon from '@mui/icons-material/Medication';
-import { getPetsForContact } from '../services/staff-api.service';
+import { getPetsForContact } from '@/services/staff-api.service';
 
 // Helper function to format snake_case keys into readable labels
 const formatKey = (key: string): string => {

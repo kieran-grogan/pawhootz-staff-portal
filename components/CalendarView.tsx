@@ -56,9 +56,9 @@ import {
   getUserEvents,
   getContact,
   getPetDetailsFromContact
-} from '../services/staff-api.service';
+} from '@/services/staff-api.service';
 import PetIcons from './PetIcons';
-import { findMatchingPetForAppointment, petHasActiveIcons, PetForAppointment } from '../services/pet-icons.service';
+import { findMatchingPetForAppointment, petHasActiveIcons, PetForAppointment } from '@/services/pet-icons.service';
 
 // Types
 interface CalendarEvent {
