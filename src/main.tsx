@@ -2,11 +2,11 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { BrowserRouter } from 'react-router-dom';
-import { StaffAuthProvider } from '../contexts/StaffAuthContext';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
+import { StaffAuthProvider } from './contexts/StaffAuthContext';
+import theme from './theme';
 
 const rootElement = document.getElementById('root')!;
-const theme = createTheme();
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>

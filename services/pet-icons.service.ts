@@ -1,4 +1,5 @@
-import { getPetAssociations, getPetRecord, getContact } from './staff-api.service';
+import { getContactPetAssociations, getPetRecord, getContact } from './staff-api.service';
+import { getLocationId } from './oauth.service';
 
 // Cache to avoid repeated API calls for the same data
 const petDataCache = new Map<string, any>();
@@ -121,7 +122,12 @@ export const getPetsForContact = async (contactId: string): Promise<any[]> => {
   }
   
   try {
-    const petIds = await getPetAssociations(contactId);
+    const locationId = getLocationId();
+    if (!locationId) {
+      return [];
+    }
+
+    const petIds = await getContactPetAssociations(contactId, { locationId });
     const pets = [];
     
     for (const petId of petIds) {

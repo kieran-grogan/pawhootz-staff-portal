@@ -93,7 +93,13 @@ const AddNoteModal: React.FC<AddNoteModalProps> = ({
       maxWidth="sm"
       aria-labelledby="add-note-title"
     >
-      <DialogTitle id="add-note-title" sx={{ bgcolor: '#003087', color: 'white' }}>
+      <DialogTitle
+        id="add-note-title"
+        sx={{
+          bgcolor: (theme) => theme.palette.primary.main,
+          color: (theme) => theme.palette.primary.contrastText
+        }}
+      >
         <Typography variant="h6">
           {contactName ? `Add Note for ${contactName}` : 'Add Contact Note'}
         </Typography>
@@ -142,7 +148,6 @@ const AddNoteModal: React.FC<AddNoteModalProps> = ({
           color="primary"
           disabled={loading || !noteText.trim()}
           startIcon={loading ? <CircularProgress size={20} /> : null}
-          sx={{ bgcolor: '#003087', '&:hover': { bgcolor: '#002266' } }}
         >
           {loading ? 'Adding...' : 'Add Note'}
         </Button>

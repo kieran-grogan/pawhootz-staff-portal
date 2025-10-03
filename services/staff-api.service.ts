@@ -1,28 +1,74 @@
-import axios from 'axios';
-import { getUserToken, getLocationId, getTokens } from './oauth.service';
-import { CustomFieldValue, Pet } from '../src/types/api.types';
+import api from './http';
+import { getLocationId, getTokens } from './oauth.service';
+import { CustomFieldValue } from '../src/types/api.types';
 
-const API_BASE_URL = 'https://services.leadconnectorhq.com';
-
-/**
- * Configure axios with authentication token
- */
-const getAuthenticatedAxios = () => {
-  const token = getUserToken();
-  
-  if (!token) {
-    throw new Error('Authentication token not found. Please log in again.');
-  }
-  
-  return axios.create({
-    baseURL: API_BASE_URL,
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Version': '2021-04-15',
-      'Content-Type': 'application/json'
-    }
-  });
+export type Pet = {
+  id: string;
+  name: string;
+  breed?: string;
+  flags?: string[];
+  notes?: string;
 };
+
+export interface ContactNote {
+  id: string;
+  body: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+type LeadConnectorEvent = Record<string, unknown>;
+
+interface EventsPayload {
+  events: LeadConnectorEvent[];
+}
+
+const CONTACT_PET_ASSOCIATION_ID = '67ec210e35f5b25402d79de4';
+
+const toEventsPayload = (data: unknown): EventsPayload => {
+  if (typeof data === 'object' && data !== null && 'events' in data) {
+    const events = (data as { events?: unknown }).events;
+    if (Array.isArray(events)) {
+      return { events: events as LeadConnectorEvent[] };
+    }
+  }
+
+  if (Array.isArray(data)) {
+    return { events: data as LeadConnectorEvent[] };
+  }
+
+  return { events: [] };
+};
+
+const normalizeNote = (input: unknown): ContactNote | null => {
+  if (!input || typeof input !== 'object') {
+    return null;
+  }
+
+  const raw = input as {
+    _id?: string;
+    id?: string;
+    body?: string;
+    note?: string;
+    createdAt?: string;
+    updatedAt?: string;
+  };
+
+  const id = raw._id ?? raw.id;
+  const body = raw.note ?? raw.body;
+  if (!id || typeof id !== 'string' || !body || typeof body !== 'string') {
+    return null;
+  }
+
+  return {
+    id,
+    body,
+    createdAt: raw.createdAt ?? new Date().toISOString(),
+    updatedAt: raw.updatedAt
+  };
+};
+
+const getAuthenticatedAxios = () => api;
 
 /**
  * Get the User ID of the authenticated user
@@ -166,8 +212,8 @@ export const getCalendarEvents = async (
     };
     
     const response = await axiosInstance.get(`/calendars/events`, { params });
-    
-    return response.data;
+
+    return toEventsPayload(response.data);
   } catch (error) {
     console.error('Error fetching calendar events:', error);
     throw error;
@@ -199,8 +245,8 @@ export const getGroupEvents = async (
     };
     
     const response = await axiosInstance.get(`/calendars/events`, { params });
-    
-    return response.data;
+
+    return toEventsPayload(response.data);
   } catch (error) {
     console.error('Error fetching group events:', error);
     throw error;
@@ -233,8 +279,8 @@ export const getUserEvents = async (startDate: Date, endDate: Date): Promise<any
     };
     
     const response = await axiosInstance.get(`/calendars/events`, { params });
-    
-    return response.data;
+
+    return toEventsPayload(response.data);
   } catch (error) {
     console.error('Error fetching user events:', error);
     throw error;
@@ -279,8 +325,8 @@ export const getTodayEvents = async (calendarId?: string) => {
     }
     
     const response = await axiosInstance.get(`/calendars/events`, { params });
-    
-    return response.data;
+
+    return toEventsPayload(response.data);
   } catch (error) {
     console.error('Error fetching events:', error);
     throw error;
@@ -324,8 +370,8 @@ export const getEventsForDateRange = async (
     }
     
     const response = await axiosInstance.get(`/calendars/events`, { params });
-    
-    return response.data;
+
+    return toEventsPayload(response.data);
   } catch (error) {
     console.error('Error fetching events for date range:', error);
     throw error;
@@ -375,22 +421,30 @@ export const getLocation = async (): Promise<any> => {
 };
 
 // Get contact notes
-export const getContactNotes = async (contactId: string): Promise<any> => {
+export const getContactNotes = async (contactId: string): Promise<ContactNote[]> => {
   try {
     const axiosInstance = getAuthenticatedAxios();
     const locationId = getLocationId();
-    
+
     if (!locationId) {
       throw new Error('Location ID not found. Please log in again.');
     }
-    
+
     const response = await axiosInstance.get(`/contacts/${contactId}/notes`, {
       params: {
         locationId: locationId
       }
     });
-    
-    return response.data;
+
+    const notes = Array.isArray(response.data?.notes)
+      ? response.data.notes
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    return notes
+      .map((note: unknown) => normalizeNote(note))
+      .filter((note): note is ContactNote => Boolean(note));
   } catch (error) {
     console.error('Error fetching contact notes:', error);
     throw error;
@@ -398,33 +452,56 @@ export const getContactNotes = async (contactId: string): Promise<any> => {
 };
 
 // Create a new contact note
-export const createContactNote = async (contactId: string, noteText: string): Promise<any> => {
+export const createContactNote = async (contactId: string, noteText: string): Promise<ContactNote> => {
   try {
     const axiosInstance = getAuthenticatedAxios();
     const locationId = getLocationId();
-    
+
     if (!locationId) {
       throw new Error('Location ID not found. Please log in again.');
     }
-    
+
     // Get current user ID to associate with the note
     const currentUser = localStorage.getItem('staff_user');
     const userId = currentUser ? JSON.parse(currentUser).id : null;
-    
-    const response = await axiosInstance.post(`/contacts/${contactId}/notes`, {
-      body: noteText,
-      userId: userId
-    }, {
-      params: {
-        locationId: locationId
+
+    const response = await axiosInstance.post(
+      `/contacts/${contactId}/notes`,
+      {
+        note: noteText,
+        body: noteText,
+        userId: userId
+      },
+      {
+        params: {
+          locationId: locationId
+        }
       }
-    });
-    
-    return response.data;
+    );
+
+    const normalized = normalizeNote(response.data?.note ?? response.data);
+    if (!normalized) {
+      throw new Error('Failed to normalize created note.');
+    }
+
+    return normalized;
   } catch (error) {
     console.error('Error creating contact note:', error);
     throw error;
   }
+};
+
+export const deleteContactNote = async (contactId: string, noteId: string): Promise<void> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  await axiosInstance.delete(`/contacts/${contactId}/notes/${noteId}`, {
+    params: { locationId }
+  });
 };
 
 // Get pet details from a contact
@@ -718,8 +795,6 @@ export const getTasks = async (): Promise<any[]> => {
  */
 export const updateTaskCompletedStatus = async (contactId: string, taskId: string, completed: boolean): Promise<any> => {
   const axiosInstance = getAuthenticatedAxios();
-  // Ensure the API version required by this endpoint is set
-  axiosInstance.defaults.headers['Version'] = '2021-07-28';
 
   if (!contactId) {
     throw new Error('Contact ID is required to update task status.');
@@ -739,93 +814,139 @@ export const updateTaskCompletedStatus = async (contactId: string, taskId: strin
     return response.data.task;
   } catch (error) {
     console.error(`Error updating task ${taskId} status:`, error);
-    // Reset version header if it was changed, though getAuthenticatedAxios creates a new instance
-    // axiosInstance.defaults.headers['Version'] = '2021-04-15'; // Or whatever the default should be
     throw error;
   }
 };
 
-// Fetch pet associations for a contact – returns an array of petIds
-export const getPetAssociations = async (contactId: string): Promise<string[]> => {
-  try {
-    const axiosInstance = getAuthenticatedAxios();
-    const locationId = getLocationId();
-    const contactPetAssociationId = '67ec210e35f5b25402d79de4'; // ID linking Contact -> Pet
-
-    if (!locationId) {
-      throw new Error('Location ID not found. Please log in again.');
-    }
-
-    // Corrected endpoint based on associations.json
-    const response = await axiosInstance.get(`/associations/relations/${contactId}`, {
-      params: { 
-        locationId,
-        associationIds: [contactPetAssociationId] // Filter by the specific association
-      }
-    });
-
-    // Extract the petId (secondRecordId) from the relations
-    // Assuming response structure might be { relations: [...] } or { associations: [...] }
-    const relations: any[] = response.data?.relations || response.data?.associations || [];
-    const petIds = relations
-      .map((rel) => rel.secondRecordId) // Expecting Pet ID to be the second record in the relation
-      .filter(Boolean); 
-
-    console.log(`Fetched pet associations for contact ${contactId}:`, petIds);
-    return petIds;
-  } catch (error) {
-    console.error(`Error fetching pet associations for contact ${contactId}:`, error);
-    // Return empty array or re-throw depending on desired handling
-    // Returning empty allows the modal to show "No pets found"
-    return []; 
-    // throw error; // Uncomment to make the modal show a generic fetch error
-  }
-};
-
-// Fetch a single pet record by petId
-export const getPetRecord = async (petId: string): Promise<any> => {
-  try {
-    const axiosInstance = getAuthenticatedAxios();
-    const locationId = getLocationId();
-    const petSchemaKey = 'custom_objects.pets'; // Key for the Pet custom object
-
-    if (!locationId) {
-      throw new Error('Location ID not found. Please log in again.');
-    }
-
-    // Corrected endpoint based on objects.json
-    const response = await axiosInstance.get(`/objects/${petSchemaKey}/records/${petId}`, {
-      params: { locationId } // locationId might not be needed here based on docs, but often is
-    });
-
-    // Return the 'record' object which contains the properties
-    console.log(`Fetched pet record ${petId}:`, response.data?.record);
-    return response.data?.record || null; // Return the record or null if not found
-  } catch (error) {
-    console.error(`Error fetching pet record ${petId}:`, error);
-    // Return null or re-throw
+const extractPetIdFromRelation = (relation: unknown): string | null => {
+  if (!relation || typeof relation !== 'object') {
     return null;
-    // throw error; // Uncomment to propagate error to the modal
   }
+
+  const rel = relation as {
+    firstObjectKey?: string;
+    secondObjectKey?: string;
+    firstRecordId?: string;
+    secondRecordId?: string;
+  };
+
+  if (rel.firstObjectKey?.startsWith('custom_objects.')) {
+    return rel.firstRecordId ?? null;
+  }
+
+  if (rel.secondObjectKey?.startsWith('custom_objects.')) {
+    return rel.secondRecordId ?? null;
+  }
+
+  return null;
 };
 
-// Convenience: get all pet records for a contact
-export const getPetsForContact = async (contactId: string): Promise<any[]> => {
-  try {
-    const petIds = await getPetAssociations(contactId);
-    if (!petIds || petIds.length === 0) return [];
+export const getContactPetAssociations = async (
+  contactId: string,
+  options: { locationId: string; associationId?: string }
+): Promise<string[]> => {
+  const axiosInstance = getAuthenticatedAxios();
 
-    // Fetch all pet records concurrently
-    const petPromises = petIds.map((id) => getPetRecord(id));
-    const pets = await Promise.all(petPromises);
+  const { locationId, associationId } = options;
+  const associationIds = associationId ?? CONTACT_PET_ASSOCIATION_ID;
 
-    // Filter out any null results (e.g., if a pet record fetch failed)
-    const validPets = pets.filter(pet => pet !== null);
-    console.log(`Fetched ${validPets.length} valid pet records for contact ${contactId}`);
-    return validPets;
-  } catch (error) {
-    // This catch might be redundant if sub-functions handle errors by returning [], null
-    console.error(`Error in getPetsForContact for contact ${contactId}:`, error);
-    return []; // Return empty array on overall failure
+  const response = await axiosInstance.get(`/associations/relations/${contactId}`, {
+    params: {
+      locationId,
+      associationIds
+    }
+  });
+
+  const relations = Array.isArray(response.data?.relations)
+    ? response.data.relations
+    : Array.isArray(response.data)
+      ? response.data
+      : [];
+
+  return relations
+    .map((relation: unknown) => extractPetIdFromRelation(relation))
+    .filter((id): id is string => Boolean(id));
+};
+
+interface PetRecord {
+  id: string;
+  properties?: Record<string, unknown>;
+}
+
+const fetchPetRecord = async (petId: string): Promise<PetRecord | null> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
   }
-}; 
+
+  const response = await axiosInstance.get(`/objects/custom_objects.pets/records/${petId}`, {
+    params: { locationId }
+  });
+
+  const record = response.data?.record;
+  if (!record || typeof record !== 'object') {
+    return null;
+  }
+
+  return record as PetRecord;
+};
+
+const normalizePet = (record: PetRecord): Pet => {
+  const properties = record.properties ?? {};
+  const nameValue = properties.name;
+  const breedValue = properties.breed;
+  const notesValue = properties.notes ?? properties.additionalNotes;
+
+  const flags = Object.entries(properties)
+    .filter(([key, value]) => {
+      if (key === 'name' || key === 'breed' || key === 'notes' || key === 'additionalNotes') {
+        return false;
+      }
+
+      if (typeof value === 'boolean') {
+        return value;
+      }
+
+      if (typeof value === 'string') {
+        const normalized = value.toLowerCase();
+        return normalized === 'yes' || normalized === 'true';
+      }
+
+      return false;
+    })
+    .map(([key]) => key);
+
+  return {
+    id: record.id,
+    name: typeof nameValue === 'string' && nameValue.trim() ? nameValue : 'Pet',
+    breed: typeof breedValue === 'string' ? breedValue : undefined,
+    notes: typeof notesValue === 'string' ? notesValue : undefined,
+    flags: flags.length > 0 ? flags : undefined
+  };
+};
+
+export const getPetRecord = async (petId: string): Promise<Pet> => {
+  const record = await fetchPetRecord(petId);
+  if (!record) {
+    throw new Error(`Pet record ${petId} not found.`);
+  }
+
+  return normalizePet(record);
+};
+
+export const getPetsForContact = async (contactId: string): Promise<PetRecord[]> => {
+  const locationId = getLocationId();
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  const petIds = await getContactPetAssociations(contactId, { locationId });
+  if (petIds.length === 0) {
+    return [];
+  }
+
+  const records = await Promise.all(petIds.map((id) => fetchPetRecord(id)));
+  return records.filter((record): record is PetRecord => Boolean(record));
+};
