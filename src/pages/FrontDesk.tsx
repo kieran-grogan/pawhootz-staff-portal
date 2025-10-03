@@ -28,7 +28,11 @@ import ScheduleIcon from '@mui/icons-material/Schedule';
 import { format, endOfDay, startOfDay } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { useStaffAuth } from '@/contexts/StaffAuthContext';
-import StatusBadge, { AppointmentStatus } from '@/components/StatusBadge';
+import StatusBadge, {
+  APPOINTMENT_STATUS_COLORS as statusChipColor,
+  APPOINTMENT_STATUS_LABELS as statusLabel,
+  AppointmentStatus
+} from '@/components/StatusBadge';
 import PetChips from '@/components/PetChips';
 import AddNoteModal from '@/components/AddNoteModal';
 import TaskDrawer from '@/components/TaskDrawer';
@@ -71,20 +75,6 @@ interface UndoState {
 
 const STATUS_PREFIX = '[STATUS]';
 const statusOrder: AppointmentStatus[] = ['scheduled', 'arrived', 'in_service', 'completed'];
-
-const statusLabel: Record<AppointmentStatus, string> = {
-  scheduled: 'Scheduled',
-  arrived: 'Arrived',
-  in_service: 'In Service',
-  completed: 'Completed'
-};
-
-const statusChipColor: Record<AppointmentStatus, 'default' | 'info' | 'warning' | 'success' | 'primary'> = {
-  scheduled: 'default',
-  arrived: 'info',
-  in_service: 'warning',
-  completed: 'success'
-};
 
 type TaskSummary = { open: number; completed: number };
 
