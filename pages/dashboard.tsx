@@ -53,11 +53,12 @@ import {
 import StaffLayout from '../components/StaffLayout';
 import EventTimeline from '../components/EventTimeline';
 import { useStaffAuth } from '../src/contexts/StaffAuthContext';
-import { 
-  getTodayEvents, 
-  getCalendars, 
-  getTasks, 
-  updateTaskCompletedStatus 
+import {
+  getTodayEvents,
+  getCalendars,
+  getTasks,
+  updateTaskCompletedStatus,
+  StaffTask
 } from '../services/staff-api.service';
 import { format } from 'date-fns';
 
@@ -89,17 +90,6 @@ interface FormattedEvent {
   isCustomLocation?: boolean;
   notes?: string;
   contactId?: string;
-}
-
-// Task type (pending tasks assigned to user)
-interface Task {
-  _id: string;
-  title: string;
-  body?: string;
-  dueDate?: string;
-  completed: boolean;
-  contactId: string;
-  [key: string]: any;
 }
 
 // Function to parse text and render links
@@ -145,7 +135,7 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [tasksExpanded, setTasksExpanded] = useState<boolean>(false);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks] = useState<StaffTask[]>([]);
   const [tasksLoading, setTasksLoading] = useState<boolean>(false);
   const [tasksError, setTasksError] = useState<string | null>(null);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
@@ -322,7 +312,7 @@ const Dashboard: React.FC = () => {
   };
   
   // Handler for toggling task completion
-  const handleTaskCompleteToggle = async (task: Task) => {
+  const handleTaskCompleteToggle = async (task: StaffTask) => {
     console.log('Toggling task:', task); 
     
     if (!task.contactId) {
@@ -699,7 +689,12 @@ const Dashboard: React.FC = () => {
                 )}
                 
                 {!tasksLoading && tasks.map((task, index) => {
-            const isValidDate = task.dueDate && typeof task.dueDate === 'string' && !isNaN(new Date(task.dueDate).getTime());
+            const dueDateValue = typeof task.dueDate === 'number'
+              ? task.dueDate
+              : typeof task.dueDate === 'string'
+                ? Date.parse(task.dueDate)
+                : undefined;
+            const isValidDate = typeof dueDateValue === 'number' && !Number.isNaN(dueDateValue);
             const isUpdating = updatingTaskId === task._id;
 
             return (
@@ -778,12 +773,12 @@ const Dashboard: React.FC = () => {
                   )}
                             
                             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                  {isValidDate && (
+                  {isValidDate && dueDateValue && (
                                 <Chip
                                   icon={<AccessTime />}
-                                  label={`Due: ${format(new Date(task.dueDate as string), 'MMM d, h:mm a')}`}
+                                  label={`Due: ${format(new Date(dueDateValue), 'MMM d, h:mm a')}`}
                                   size="small"
-                      sx={{ 
+                      sx={{
                                     background: 'rgba(245,158,11,0.1)',
                                     color: '#d97706',
                                     border: '1px solid rgba(245,158,11,0.2)',

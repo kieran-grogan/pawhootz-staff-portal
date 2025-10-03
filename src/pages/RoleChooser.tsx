@@ -5,14 +5,22 @@ import {
   Card,
   CardActionArea,
   CardContent,
-  Checkbox,
+  Chip,
+  Container,
+  Fade,
   FormControlLabel,
+  Grow,
+  Paper,
   Stack,
-  Typography
+  Switch,
+  Typography,
+  useTheme
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import FrontDeskIcon from '@mui/icons-material/Storefront';
 import GroomerIcon from '@mui/icons-material/ContentCut';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { StaffRole, useStaffAuth } from '../contexts/StaffAuthContext';
 
 const roleRouteMap: Record<StaffRole, string> = {
@@ -23,13 +31,13 @@ const roleRouteMap: Record<StaffRole, string> = {
 const roleCopy: Record<StaffRole, { title: string; subtitle: string; description: string }> = {
   frontdesk: {
     title: 'Front Desk',
-    subtitle: 'Check-in/out, today’s appointments, quick notes & follow-ups.',
-    description: 'Mobile-first · Fast actions'
+    subtitle: 'Run arrivals, check-ins, and client updates from one command screen.',
+    description: 'Live appointments • Notes & follow-ups • Built for tablets'
   },
   groomer: {
     title: 'Groomer',
-    subtitle: 'Today’s queue, pet profiles, service progress & quick actions.',
-    description: 'Mobile-first · Fast actions'
+    subtitle: 'Stay on top of today’s queue, pet profiles, and grooming progress.',
+    description: 'Service statuses • Pet details • Back-of-house friendly'
   }
 };
 
@@ -43,6 +51,7 @@ const STORAGE_KEY = 'staff_role';
 const RoleChooser: React.FC = () => {
   const navigate = useNavigate();
   const { role, setRole } = useStaffAuth();
+  const theme = useTheme();
   const [selectedRole, setSelectedRole] = useState<StaffRole | null>(role ?? null);
   const [rememberChoice, setRememberChoice] = useState<boolean>(() => {
     if (typeof window === 'undefined') {
@@ -50,12 +59,23 @@ const RoleChooser: React.FC = () => {
     }
     return localStorage.getItem(STORAGE_KEY) !== null;
   });
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   useEffect(() => {
     if (role) {
+      setSelectedRole(role);
       navigate(roleRouteMap[role], { replace: true });
     }
   }, [navigate, role]);
+
+  const backgroundGradient = useMemo(
+    () => `linear-gradient(165deg, ${theme.palette.grey[100]} 0%, ${theme.palette.background.default} 55%, #ffffff 100%)`,
+    [theme]
+  );
 
   const handleSelect = useCallback((nextRole: StaffRole) => {
     setSelectedRole(nextRole);
@@ -70,60 +90,83 @@ const RoleChooser: React.FC = () => {
     navigate(roleRouteMap[selectedRole], { replace: true });
   }, [navigate, rememberChoice, selectedRole, setRole]);
 
-  const cards = useMemo(() => (['frontdesk', 'groomer'] as StaffRole[]).map((option) => {
-    const copy = roleCopy[option];
-    const isSelected = selectedRole === option;
+  const cards = useMemo(
+    () =>
+      (['frontdesk', 'groomer'] as StaffRole[]).map((option, index) => {
+        const copy = roleCopy[option];
+        const isSelected = selectedRole === option;
 
-    return (
-      <Card
-        key={option}
-        elevation={isSelected ? 4 : 2}
-        sx={{
-          flex: 1,
-          border: (theme) => `2px solid ${isSelected ? theme.palette.primary.main : theme.palette.divider}`,
-          transition: (theme) => theme.transitions.create(['box-shadow', 'transform'], {
-            duration: theme.transitions.duration.shorter
-          })
-        }}
-      >
-        <CardActionArea
-          onClick={() => handleSelect(option)}
-          sx={{
-            height: '100%',
-            alignItems: 'stretch'
-          }}
-        >
-          <CardContent sx={{ p: 4 }}>
-            <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
-              <Box
-                sx={{
-                  bgcolor: (theme) => theme.palette.primary.light,
-                  color: (theme) => theme.palette.primary.contrastText,
-                  width: 48,
-                  height: 48,
-                  borderRadius: (theme) => theme.shape.borderRadius,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                {iconByRole[option]}
-              </Box>
-              <Typography variant="subtitle2" color="text.secondary">
-                {copy.description}
-              </Typography>
-            </Stack>
-            <Typography variant="h5" component="h2" sx={{ fontWeight: 700, mb: 1 }}>
-              {copy.title}
-            </Typography>
-            <Typography variant="body1" color="text.secondary">
-              {copy.subtitle}
-            </Typography>
-          </CardContent>
-        </CardActionArea>
-      </Card>
-    );
-  }), [handleSelect, selectedRole]);
+        return (
+          <Grow key={option} in={hydrated} timeout={400 + index * 120}>
+            <Card
+              elevation={isSelected ? 6 : 1}
+              sx={{
+                flex: 1,
+                position: 'relative',
+                borderRadius: 3,
+                overflow: 'hidden',
+                border: (theme) => `2px solid ${isSelected ? theme.palette.primary.main : theme.palette.divider}`,
+                transition: (theme) =>
+                  theme.transitions.create(['box-shadow', 'transform', 'border-color'], {
+                    duration: theme.transitions.duration.shorter
+                  }),
+                transform: isSelected ? 'translateY(-4px)' : 'none'
+              }}
+            >
+              <CardActionArea onClick={() => handleSelect(option)} sx={{ height: '100%' }}>
+                <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+                  <Stack spacing={2}>
+                    <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Box
+                          sx={{
+                            bgcolor: (theme) => theme.palette.primary.light,
+                            color: (theme) => theme.palette.primary.contrastText,
+                            width: 52,
+                            height: 52,
+                            borderRadius: 2,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: (theme) => theme.shadows[2]
+                          }}
+                        >
+                          {iconByRole[option]}
+                        </Box>
+                        <Box>
+                          <Typography variant="overline" color="primary" sx={{ letterSpacing: '0.12em' }}>
+                            {option === 'frontdesk' ? 'Client Ops' : 'Grooming Ops'}
+                          </Typography>
+                          <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                            {copy.title}
+                          </Typography>
+                        </Box>
+                      </Stack>
+                      {isSelected && (
+                        <Chip
+                          color="primary"
+                          variant="outlined"
+                          size="small"
+                          icon={<CheckCircleIcon fontSize="small" />}
+                          label="Selected"
+                        />
+                      )}
+                    </Stack>
+                    <Typography variant="body1" color="text.secondary">
+                      {copy.subtitle}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {copy.description}
+                    </Typography>
+                  </Stack>
+                </CardContent>
+              </CardActionArea>
+            </Card>
+          </Grow>
+        );
+      }),
+    [handleSelect, hydrated, selectedRole]
+  );
 
   return (
     <Box
@@ -131,60 +174,70 @@ const RoleChooser: React.FC = () => {
         minHeight: '100vh',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: (theme) => theme.palette.grey[50],
-        px: 3,
-        py: 6
+        bgcolor: backgroundGradient,
+        py: { xs: 4, md: 6 }
       }}
     >
-      <Box
-        sx={{
-          width: '100%',
-          maxWidth: 720,
-          bgcolor: 'background.paper',
-          borderRadius: (theme) => theme.shape.borderRadius * 1.5,
-          boxShadow: (theme) => theme.shadows[4],
-          p: { xs: 3, md: 5 }
-        }}
-      >
-        <Stack spacing={3}>
-          <Box>
-            <Typography variant="overline" sx={{ letterSpacing: '0.2em', color: 'text.secondary' }}>
-              Staff Portal
-            </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 700, mt: 1 }}>
-              Choose your job to continue
-            </Typography>
-          </Box>
+      <Container maxWidth="md">
+        <Fade in={hydrated} timeout={500}>
+          <Paper
+            elevation={8}
+            sx={{
+              borderRadius: 4,
+              overflow: 'hidden',
+              backdropFilter: 'blur(8px)'
+            }}
+          >
+            <Box sx={{ p: { xs: 3, sm: 5 } }}>
+              <Stack spacing={4}>
+                <Stack spacing={1}>
+                  <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: '0.2em' }}>
+                    Staff Portal
+                  </Typography>
+                  <Typography variant="h4" sx={{ fontWeight: 800 }}>
+                    Choose your station
+                  </Typography>
+                  <Typography variant="body1" color="text.secondary">
+                    Pick the workspace that matches what you’re doing right now.
+                  </Typography>
+                </Stack>
 
-          <Stack spacing={2} direction={{ xs: 'column', md: 'row' }}>
-            {cards}
-          </Stack>
+                <Stack spacing={2} direction={{ xs: 'column', md: 'row' }}>
+                  {cards}
+                </Stack>
 
-          <FormControlLabel
-            control={
-              <Checkbox
-                color="primary"
-                checked={rememberChoice}
-                onChange={(event) => setRememberChoice(event.target.checked)}
-              />
-            }
-            label="Remember my choice on this device"
-          />
-
-          <Box display="flex" justifyContent="flex-end">
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              onClick={handleContinue}
-              disabled={!selectedRole}
-            >
-              Continue
-            </Button>
-          </Box>
-        </Stack>
-      </Box>
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={2}
+                  alignItems={{ xs: 'flex-start', sm: 'center' }}
+                  justifyContent="space-between"
+                >
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        color="primary"
+                        checked={rememberChoice}
+                        onChange={(event) => setRememberChoice(event.target.checked)}
+                      />
+                    }
+                    label="Remember my choice on this device"
+                  />
+                  <Button
+                    variant="contained"
+                    size="large"
+                    endIcon={<ArrowForwardIcon />}
+                    onClick={handleContinue}
+                    disabled={!selectedRole}
+                    sx={{ px: 4, py: 1.5, fontWeight: 600, width: { xs: '100%', sm: 'auto' } }}
+                  >
+                    Continue
+                  </Button>
+                </Stack>
+              </Stack>
+            </Box>
+          </Paper>
+        </Fade>
+      </Container>
     </Box>
   );
 };
