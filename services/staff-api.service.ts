@@ -17,6 +17,28 @@ export interface ContactNote {
   updatedAt?: string;
 }
 
+export interface StaffTask {
+  id: string;
+  _id: string;
+  title: string;
+  description?: string;
+  body?: string;
+  dueDate?: number;
+  completed: boolean;
+  contactId?: string;
+  assignedTo?: string[];
+  createdAt?: number;
+  updatedAt?: number;
+  raw: unknown;
+}
+
+interface TaskSearchOptions {
+  contactId?: string;
+  completed?: boolean;
+  limit?: number;
+  assignedTo?: string[];
+}
+
 type LeadConnectorEvent = Record<string, unknown>;
 
 interface EventsPayload {
@@ -69,6 +91,116 @@ const normalizeNote = (input: unknown): ContactNote | null => {
 };
 
 const getAuthenticatedAxios = () => api;
+
+const toTimestamp = (value: unknown): number | undefined => {
+  if (typeof value === 'number') {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return undefined;
+    }
+
+    const numeric = Number(trimmed);
+    if (Number.isFinite(numeric)) {
+      return numeric;
+    }
+
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) {
+      return parsed;
+    }
+  }
+
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+
+  return undefined;
+};
+
+const normalizeTask = (input: unknown): StaffTask | null => {
+  if (!input || typeof input !== 'object') {
+    return null;
+  }
+
+  const raw = input as {
+    _id?: string;
+    id?: string;
+    title?: string;
+    name?: string;
+    body?: string;
+    description?: string;
+    completed?: boolean;
+    status?: string;
+    contactId?: string;
+    contact_id?: string;
+    assignedTo?: string[];
+    assigned_to?: string[];
+    userId?: string;
+    user_id?: string;
+    dueDate?: unknown;
+    due_date?: unknown;
+    dueAt?: unknown;
+    createdAt?: unknown;
+    created_at?: unknown;
+    updatedAt?: unknown;
+    updated_at?: unknown;
+  };
+
+  const id = raw._id ?? raw.id;
+  if (!id) {
+    return null;
+  }
+
+  const titleSource = raw.title ?? raw.name ?? raw.body;
+  const title = typeof titleSource === 'string' && titleSource.trim() ? titleSource.trim() : 'Task';
+
+  const descriptionSource = raw.description ?? raw.body;
+  const description = typeof descriptionSource === 'string' && descriptionSource.trim() ? descriptionSource.trim() : undefined;
+
+  const status = typeof raw.status === 'string' ? raw.status.toLowerCase() : undefined;
+  const completed = typeof raw.completed === 'boolean'
+    ? raw.completed
+    : status === 'completed' || status === 'complete' || status === 'done';
+
+  const contactId = typeof raw.contactId === 'string'
+    ? raw.contactId
+    : typeof raw.contact_id === 'string'
+      ? raw.contact_id
+      : undefined;
+
+  const assignedTo = Array.isArray(raw.assignedTo)
+    ? raw.assignedTo
+    : Array.isArray(raw.assigned_to)
+      ? raw.assigned_to
+      : raw.userId
+        ? [raw.userId]
+        : raw.user_id
+          ? [raw.user_id]
+          : undefined;
+
+  const dueDate = toTimestamp(raw.dueDate ?? raw.due_date ?? raw.dueAt);
+  const createdAt = toTimestamp(raw.createdAt ?? raw.created_at);
+  const updatedAt = toTimestamp(raw.updatedAt ?? raw.updated_at);
+
+  return {
+    id,
+    _id: id,
+    title,
+    description,
+    body: description,
+    completed,
+    contactId,
+    assignedTo,
+    dueDate,
+    createdAt,
+    updatedAt,
+    raw: input
+  };
+};
 
 /**
  * Get the User ID of the authenticated user
@@ -136,50 +268,60 @@ export const getCalendarGroups = async () => {
  */
 export const getAllLocationEvents = async (startDate: Date, endDate: Date): Promise<any> => {
   const locationId = getLocationId();
-  
+
   if (!locationId) {
     throw new Error('Location ID not found. Please log in again.');
   }
-  
+
   try {
     const axiosInstance = getAuthenticatedAxios();
-    
+
     // Convert dates to timestamps in milliseconds
     const startTime = startDate.getTime();
     const endTime = endDate.getTime();
-    
+
     // Get all calendars first to fetch events from each
     const calendarsResponse = await getCalendars();
-    const calendars = calendarsResponse.calendars || [];
-    
-    // Fetch events from all calendars
-    const allEvents = [];
-    for (const calendar of calendars) {
-      try {
+    const calendars = Array.isArray(calendarsResponse?.calendars)
+      ? calendarsResponse.calendars
+      : Array.isArray(calendarsResponse)
+        ? calendarsResponse
+        : [];
+
+    if (calendars.length === 0) {
+      return { events: [] };
+    }
+
+    const results = await Promise.allSettled(
+      calendars.map(async (calendar: any) => {
         const params = {
           locationId: locationId,
           calendarId: calendar.id,
           startTime: startTime,
           endTime: endTime
         };
-        
+
         const response = await axiosInstance.get(`/calendars/events`, { params });
-        
-        if (response.data && response.data.events) {
-          // Add calendar info to each event
-          const eventsWithCalendar = response.data.events.map((event: any) => ({
-            ...event,
-            calendarName: calendar.name,
-            calendarColor: calendar.eventColor || '#039be5'
-          }));
-          allEvents.push(...eventsWithCalendar);
-        }
-      } catch (error) {
-        console.warn(`Error fetching events for calendar ${calendar.id}:`, error);
-        // Continue with other calendars
+        const payload = toEventsPayload(response.data);
+
+        return payload.events.map((event: any) => ({
+          ...event,
+          calendarName: calendar.name,
+          calendarColor: calendar.eventColor || '#039be5'
+        }));
+      })
+    );
+
+    const allEvents = results.reduce((acc: any[], result, index) => {
+      if (result.status === 'fulfilled') {
+        acc.push(...result.value);
+      } else {
+        const calendar = calendars[index];
+        console.warn(`Error fetching events for calendar ${calendar?.id}:`, result.reason);
       }
-    }
-    
+      return acc;
+    }, [] as any[]);
+
     return { events: allEvents };
   } catch (error) {
     console.error('Error fetching all location events:', error);
@@ -456,21 +598,27 @@ export const createContactNote = async (contactId: string, noteText: string): Pr
   try {
     const axiosInstance = getAuthenticatedAxios();
     const locationId = getLocationId();
+    let userId = getUserId();
+
+    if (!userId && typeof window !== 'undefined') {
+      try {
+        const currentUser = localStorage.getItem('staff_user');
+        userId = currentUser ? JSON.parse(currentUser).id ?? null : null;
+      } catch (error) {
+        console.warn('Failed to parse stored staff user for note creation', error);
+      }
+    }
 
     if (!locationId) {
       throw new Error('Location ID not found. Please log in again.');
     }
-
-    // Get current user ID to associate with the note
-    const currentUser = localStorage.getItem('staff_user');
-    const userId = currentUser ? JSON.parse(currentUser).id : null;
 
     const response = await axiosInstance.post(
       `/contacts/${contactId}/notes`,
       {
         note: noteText,
         body: noteText,
-        userId: userId
+        userId: userId ?? undefined
       },
       {
         params: {
@@ -756,7 +904,7 @@ export const sendEmailToContact = async (
   }
 };
 
-export const getTasks = async (): Promise<any[]> => {
+export const getTasks = async (options: TaskSearchOptions = {}): Promise<StaffTask[]> => {
   const axiosInstance = getAuthenticatedAxios();
   const locationId = getLocationId();
   const userId = getUserId();
@@ -765,27 +913,46 @@ export const getTasks = async (): Promise<any[]> => {
     throw new Error('Location ID not found. Please log in again.');
   }
 
-  // Build search body per API schema
-  const body: any = {
-    assignedTo: userId ? [userId] : [],
-    completed: false,
-    limit: 25,
+  const body: Record<string, unknown> = {
+    limit: options.limit ?? 50,
     skip: 0
   };
 
+  if (typeof options.completed === 'boolean') {
+    body.completed = options.completed;
+  } else {
+    body.completed = false;
+  }
+
+  if (options.contactId) {
+    body.contactId = options.contactId;
+  }
+
+  const assignedTo = options.assignedTo ?? (userId ? [userId] : undefined);
+  if (assignedTo && assignedTo.length > 0) {
+    body.assignedTo = assignedTo;
+  }
+
   try {
-    // No custom headers object here so instance defaults (Authorization) are used
     const response = await axiosInstance.post(
       `/locations/${locationId}/tasks/search`,
       body
     );
 
-    return response.data.tasks || [];
+    const rawTasks = Array.isArray(response.data?.tasks)
+      ? response.data.tasks
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    return rawTasks
+      .map((task: unknown) => normalizeTask(task))
+      .filter((task): task is StaffTask => Boolean(task));
   } catch (error) {
     console.error('Error fetching tasks:', error);
     throw error;
   }
-}
+};
 
 /**
  * Update the completed status of a task
@@ -793,7 +960,7 @@ export const getTasks = async (): Promise<any[]> => {
  * @param taskId ID of the task to update
  * @param completed Boolean status (true for complete, false for incomplete)
  */
-export const updateTaskCompletedStatus = async (contactId: string, taskId: string, completed: boolean): Promise<any> => {
+export const updateTaskCompletedStatus = async (contactId: string, taskId: string, completed: boolean): Promise<StaffTask> => {
   const axiosInstance = getAuthenticatedAxios();
 
   if (!contactId) {
@@ -806,16 +973,95 @@ export const updateTaskCompletedStatus = async (contactId: string, taskId: strin
   try {
     const response = await axiosInstance.put(
       `/contacts/${contactId}/tasks/${taskId}/completed`,
-      { completed: completed } // Body of the request
-      // No locationId needed in path or params according to the spec
+      { completed: completed }
     );
 
-    // Return the updated task object
-    return response.data.task;
+    const normalized = normalizeTask(response.data?.task ?? response.data);
+    if (!normalized) {
+      throw new Error(`Failed to normalize updated task ${taskId}.`);
+    }
+
+    return normalized;
   } catch (error) {
     console.error(`Error updating task ${taskId} status:`, error);
     throw error;
   }
+};
+
+export interface CreateContactTaskInput {
+  title: string;
+  description?: string;
+  dueDate?: Date | string | number;
+  assignedTo?: string[];
+}
+
+const sanitizeTaskPayload = (payload: Record<string, unknown>) => {
+  Object.keys(payload).forEach((key) => {
+    if (payload[key] === undefined || payload[key] === null || payload[key] === '') {
+      delete payload[key];
+    }
+  });
+  return payload;
+};
+
+export const createContactTask = async (contactId: string, input: CreateContactTaskInput): Promise<StaffTask> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+  const userId = getUserId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!contactId) {
+    throw new Error('Contact ID is required to create a task.');
+  }
+
+  const dueDateValue = input.dueDate
+    ? toTimestamp(input.dueDate) ?? toTimestamp(new Date(input.dueDate))
+    : undefined;
+
+  const assignedTo = input.assignedTo ?? (userId ? [userId] : undefined);
+
+  const payload = sanitizeTaskPayload({
+    title: input.title,
+    name: input.title,
+    body: input.description,
+    description: input.description,
+    dueDate: dueDateValue,
+    assignedTo
+  });
+
+  try {
+    const response = await axiosInstance.post(
+      `/contacts/${contactId}/tasks`,
+      payload,
+      {
+        params: { locationId }
+      }
+    );
+
+    const normalized = normalizeTask(response.data?.task ?? response.data);
+    if (!normalized) {
+      throw new Error('Failed to normalize created task.');
+    }
+
+    return normalized;
+  } catch (error) {
+    console.error('Error creating contact task:', error);
+    throw error;
+  }
+};
+
+export const getContactTasks = async (contactId: string, options?: { completed?: boolean }): Promise<StaffTask[]> => {
+  if (!contactId) {
+    throw new Error('Contact ID is required to fetch contact tasks.');
+  }
+
+  return getTasks({
+    contactId,
+    completed: options?.completed ?? false
+  });
 };
 
 const extractPetIdFromRelation = (relation: unknown): string | null => {
