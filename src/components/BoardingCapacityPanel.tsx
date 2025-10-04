@@ -349,7 +349,7 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
               Boarding Overview
             </Typography>
             <Typography variant="h5" sx={{ fontWeight: 700 }}>
-              Boarding houses at a glance
+              Boarding Occupancy
             </Typography>
             <Typography variant="body2" color="text.secondary">
               {selectedDateLabel}
@@ -695,8 +695,3 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
 };
 
 export default BoardingCapacityPanel;
-
-
-
-
-

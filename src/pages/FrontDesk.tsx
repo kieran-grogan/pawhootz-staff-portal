@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState, lazy } from 'react';
 import {
   Alert,
   Avatar,
@@ -9,6 +9,7 @@ import {
   Chip,
   Container,
   Divider,
+  Paper,
   Skeleton,
   Snackbar,
   Stack,
@@ -25,6 +26,8 @@ import TimelineIcon from '@mui/icons-material/Timeline';
 import PhoneIcon from '@mui/icons-material/Phone';
 import EmailIcon from '@mui/icons-material/Email';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import HolidayVillageIcon from '@mui/icons-material/HolidayVillage';
+import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import { format, endOfDay, startOfDay } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { useStaffAuth } from '@/contexts/StaffAuthContext';
@@ -36,7 +39,6 @@ import StatusBadge, {
 import PetChips from '@/components/PetChips';
 import AddNoteModal from '@/components/AddNoteModal';
 import TaskDrawer from '@/components/TaskDrawer';
-import BoardingCapacityPanel from '@/components/BoardingCapacityPanel';
 import {
   ContactNote,
   Pet,
@@ -180,6 +182,8 @@ const FrontDeskPage: React.FC = () => {
   const [taskSummary, setTaskSummary] = useState<Record<string, TaskSummary>>({});
   const [taskDrawer, setTaskDrawer] = useState<{ contactId: string; contactName: string } | null>(null);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+
+  const [activeSection, setActiveSection] = useState<'boarding' | 'queue'>('queue');
 
   useEffect(() => {
     if (role && role !== 'frontdesk') {
@@ -467,6 +471,10 @@ const FrontDeskPage: React.FC = () => {
     setTaskSummary((current) => ({ ...current, [contactId]: summary }));
   }, []);
 
+  const handleSectionSelect = useCallback((section: 'boarding' | 'queue') => {
+    setActiveSection(section);
+  }, []);
+
   const appointmentSkeletons = useMemo(
     () => (
       <Stack spacing={2}>
@@ -517,6 +525,272 @@ const FrontDeskPage: React.FC = () => {
   );
 
   const filterOptions: Array<'all' | AppointmentStatus> = ['all', ...statusOrder];
+  const BoardingCapacityPanel = lazy(() => import('@/components/BoardingCapacityPanel'));
+
+  const sectionOptions = useMemo(() => ([
+    {
+      id: 'boarding' as const,
+      label: 'Boarding Houses',
+      description: 'Check boarding occupancy',
+      icon: HolidayVillageIcon
+    },
+    {
+      id: 'queue' as const,
+      label: 'Client Queue',
+      description: 'Manage arrivals and status updates',
+      icon: FormatListBulletedIcon
+    }
+  ]), []);
+
+  const renderQueueSection = () => (
+    <>
+              <Stack
+                direction={{ xs: 'column', md: 'row' }}
+                spacing={2}
+                alignItems={{ xs: 'flex-start', md: 'center' }}
+                justifyContent="space-between"
+              >
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                  Client queue
+                </Typography>
+                <ToggleButtonGroup
+                  value={statusFilter}
+                  exclusive
+                  onChange={handleFilterChange}
+                  color="primary"
+                  size="small"
+                >
+                  {filterOptions.map((option) => {
+                    const label = option === 'all' ? 'All' : statusLabel[option];
+                    const count = option === 'all' ? appointmentStats.total : appointmentStats[option];
+                    return (
+                      <ToggleButton key={option} value={option} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                        {label} ({count})
+                      </ToggleButton>
+                    );
+                  })}
+                </ToggleButtonGroup>
+              </Stack>
+
+              {error && (
+                <Alert severity="error" onClose={() => setError(null)}>
+                  {error}
+                </Alert>
+              )}
+
+              {loading && appointmentSkeletons}
+
+              {!loading && filteredAppointments.length === 0 && !error && (
+                <Card sx={{ borderRadius: 4 }}>
+                  <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                    <PetsIcon color="disabled" sx={{ fontSize: 48, mb: 2 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      {statusFilter === 'all' ? 'You’re all caught up!' : `No ${statusLabel[statusFilter]} appointments yet.`}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      Refresh to see the latest bookings and client updates.
+                    </Typography>
+                    <Button variant="contained" onClick={loadAppointments} startIcon={<RefreshIcon />}>
+                      Refresh
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
+
+              {!loading && filteredAppointments.length > 0 && (
+                <Stack spacing={3}>
+                  {filteredAppointments.map((appointment) => {
+                    const startTimeLabel = format(new Date(appointment.startTime), 'h:mm a');
+                    const disableArrived = statusRank(appointment.status) >= statusRank('arrived');
+                    const disableInService = statusRank(appointment.status) >= statusRank('in_service');
+                    const disableCompleted = statusRank(appointment.status) >= statusRank('completed');
+                    const summary = appointment.contactId ? taskSummary[appointment.contactId] : undefined;
+
+                    return (
+                      <Card
+                        key={appointment.eventId}
+                        sx={{
+                          borderRadius: 4,
+                          border: (theme) => `1px solid ${theme.palette.divider}`,
+                          boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)'
+                        }}
+                      >
+                        <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+                          <Stack spacing={3}>
+                            <Stack
+                              direction={{ xs: 'column', md: 'row' }}
+                              spacing={3}
+                              justifyContent="space-between"
+                              alignItems={{ xs: 'flex-start', md: 'center' }}
+                            >
+                              <Stack direction="row" spacing={2} alignItems="center" sx={{ width: '100%' }}>
+                                <Avatar
+                                  sx={{
+                                    bgcolor: appointment.calendarColor ?? 'primary.main',
+                                    color: 'common.white',
+                                    width: 56,
+                                    height: 56,
+                                    fontWeight: 600
+                                  }}
+                                >
+                                  {getInitials(appointment.contactName)}
+                                </Avatar>
+                                <Box sx={{ flex: 1, minWidth: 0 }}>
+                                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5, flexWrap: 'wrap' }}>
+                                    <ScheduleIcon fontSize="small" color="action" />
+                                    <Typography variant="body2" color="text.secondary">
+                                      {startTimeLabel}
+                                      {appointment.calendarName ? ` • ${appointment.calendarName}` : ''}
+                                    </Typography>
+                                  </Stack>
+                                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5, wordBreak: 'break-word' }}>
+                                    {appointment.contactName}
+                                  </Typography>
+                                  <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
+                                    {appointment.title}
+                                  </Typography>
+                                </Box>
+                              </Stack>
+                              <Stack spacing={1} alignItems={{ xs: 'flex-start', md: 'flex-end' }}>
+                                <StatusBadge status={appointment.status} />
+                                {appointment.lastStatusAt && (
+                                  <Typography variant="caption" color="text.secondary">
+                                    Updated {format(new Date(appointment.lastStatusAt), 'h:mm a')}
+                                  </Typography>
+                                )}
+                                {appointment.contactId && (
+                                  <Chip
+                                    size="small"
+                                    onClick={() => handleTaskDrawerOpen(appointment)}
+                                    icon={<TaskAltIcon fontSize="small" />}
+                                    label={summary ? `${summary.open} open task${summary.open === 1 ? '' : 's'}` : 'Track tasks'}
+                                    color={summary && summary.open > 0 ? 'warning' : 'default'}
+                                    variant={summary && summary.open > 0 ? 'filled' : 'outlined'}
+                                    sx={{ cursor: 'pointer' }}
+                                  />
+                                )}
+                              </Stack>
+                            </Stack>
+
+                            <Divider />
+
+                            <Stack direction={{ xs: 'column', md: 'row' }} spacing={3}>
+                              <Box flex={1}>
+                                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
+                                  CONTACT
+                                </Typography>
+                                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                                  {appointment.contactPhone && (
+                                    <Chip
+                                      component="a"
+                                      href={`tel:${appointment.contactPhone}`}
+                                      clickable
+                                      icon={<PhoneIcon fontSize="small" />}
+                                      label={appointment.contactPhone}
+                                      variant="outlined"
+                                      size="small"
+                                    />
+                                  )}
+                                  {appointment.contactEmail && (
+                                    <Chip
+                                      component="a"
+                                      href={`mailto:${appointment.contactEmail}`}
+                                      clickable
+                                      icon={<EmailIcon fontSize="small" />}
+                                      label={appointment.contactEmail}
+                                      variant="outlined"
+                                      size="small"
+                                    />
+                                  )}
+                                  {!appointment.contactPhone && !appointment.contactEmail && (
+                                    <Typography variant="body2" color="text.secondary">
+                                      No contact details on file.
+                                    </Typography>
+                                  )}
+                                </Stack>
+                              </Box>
+                              <Box flex={1}>
+                                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
+                                  PETS
+                                </Typography>
+                                <PetChips pets={appointment.pets} loading={false} />
+                              </Box>
+                              <Box flex={1}>
+                                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
+                                  STATUS TRACKER
+                                </Typography>
+                                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                                  {statusOrder.map((stage) => (
+                                    <Chip
+                                      key={stage}
+                                      label={statusLabel[stage]}
+                                      size="small"
+                                      color={statusRank(appointment.status) >= statusRank(stage) ? statusChipColor[stage] : 'default'}
+                                      variant={statusRank(appointment.status) >= statusRank(stage) ? 'filled' : 'outlined'}
+                                    />
+                                  ))}
+                                </Stack>
+                              </Box>
+                            </Stack>
+
+                            <Divider />
+
+                            <Stack
+                              direction={{ xs: 'column', md: 'row' }}
+                              spacing={1.5}
+                              alignItems={{ xs: 'stretch', md: 'center' }}
+                              justifyContent="space-between"
+                            >
+                              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap" useFlexGap>
+                                <Button
+                                  variant="outlined"
+                                  startIcon={<TimelineIcon />}
+                                  disabled={disableArrived}
+                                  onClick={() => handleStatusChange(appointment, 'arrived')}
+                                >
+                                  Check-In
+                                </Button>
+                                <Button
+                                  variant="outlined"
+                                  startIcon={<CheckCircleOutlineIcon />}
+                                  disabled={disableInService}
+                                  onClick={() => handleStatusChange(appointment, 'in_service')}
+                                >
+                                  In Service
+                                </Button>
+                                <Button
+                                  variant="contained"
+                                  startIcon={<CheckCircleOutlineIcon />}
+                                  disabled={disableCompleted}
+                                  onClick={() => handleStatusChange(appointment, 'completed')}
+                                >
+                                  Completed
+                                </Button>
+                              </Stack>
+                              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                                <Button variant="text" startIcon={<NoteAddIcon />} onClick={() => openNoteModal(appointment)}>
+                                  Add Note
+                                </Button>
+                                <Button
+                                  variant="text"
+                                  startIcon={<TaskAltIcon />}
+                                  onClick={() => handleTaskDrawerOpen(appointment)}
+                                  disabled={!appointment.contactId}
+                                >
+                                  {summary ? `Tasks (${summary.open})` : 'Follow-up tasks'}
+                                </Button>
+                              </Stack>
+                            </Stack>
+                          </Stack>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </Stack>
+              )}
+
+    </>
+  );
 
   return (
     <Box sx={{ bgcolor: (theme) => theme.palette.grey[50], minHeight: '100vh' }}>
@@ -629,252 +903,66 @@ const FrontDeskPage: React.FC = () => {
             </Stack>
           </Box>
 
-          <BoardingCapacityPanel locationId={locationId} />
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 3, md: 4 }} alignItems="flex-start">
+            <Box sx={{ width: { xs: '100%', md: 240 }, flexShrink: 0 }}>
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 2.5,
+                  borderRadius: 3,
+                  bgcolor: 'background.paper',
+                  position: { md: 'sticky' },
+                  top: { md: 32 }
+                }}
+              >
+                <Typography
+                  variant="overline"
+                  sx={{ letterSpacing: '0.14em', color: 'text.secondary', display: 'block', mb: 1.5 }}
+                >
+                  Sections
+                </Typography>
+                <Stack spacing={1.5}>
+                  {sectionOptions.map((item) => {
+                    const IconComponent = item.icon;
+                    const isActive = activeSection === item.id;
+                    return (
+                      <Stack key={item.id} spacing={0.5}>
+                        <Button
+                          onClick={() => handleSectionSelect(item.id)}
+                          variant={isActive ? 'contained' : 'outlined'}
+                          color={isActive ? 'primary' : 'inherit'}
+                          startIcon={<IconComponent fontSize='small' />}
+                          fullWidth
+                          sx={{
+                            justifyContent: 'flex-start',
+                            fontWeight: 600,
+                            borderRadius: 2,
+                            textTransform: 'none'
+                          }}
+                        >
+                          {item.label}
+                        </Button>
+                        <Typography variant="caption" color="text.secondary">
+                          {item.description}
+                        </Typography>
+                      </Stack>
+                    );
+                  })}
+                </Stack>
+              </Paper>
+            </Box>
 
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={2}
-            alignItems={{ xs: 'flex-start', md: 'center' }}
-            justifyContent="space-between"
-          >
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              Client queue
-            </Typography>
-            <ToggleButtonGroup
-              value={statusFilter}
-              exclusive
-              onChange={handleFilterChange}
-              color="primary"
-              size="small"
-            >
-              {filterOptions.map((option) => {
-                const label = option === 'all' ? 'All' : statusLabel[option];
-                const count = option === 'all' ? appointmentStats.total : appointmentStats[option];
-                return (
-                  <ToggleButton key={option} value={option} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                    {label} ({count})
-                  </ToggleButton>
-                );
-              })}
-            </ToggleButtonGroup>
+            <Box sx={{ flex: 1, width: '100%' }}>
+              {activeSection === 'boarding' && (
+                <Suspense fallback={<Skeleton variant="rounded" height={320} />}>
+                  <BoardingCapacityPanel locationId={locationId} />
+                </Suspense>
+              )}
+
+              {activeSection === 'queue' && renderQueueSection()}
+            </Box>
           </Stack>
 
-          {error && (
-            <Alert severity="error" onClose={() => setError(null)}>
-              {error}
-            </Alert>
-          )}
-
-          {loading && appointmentSkeletons}
-
-          {!loading && filteredAppointments.length === 0 && !error && (
-            <Card sx={{ borderRadius: 4 }}>
-              <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                <PetsIcon color="disabled" sx={{ fontSize: 48, mb: 2 }} />
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  {statusFilter === 'all' ? 'You’re all caught up!' : `No ${statusLabel[statusFilter]} appointments yet.`}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Refresh to see the latest bookings and client updates.
-                </Typography>
-                <Button variant="contained" onClick={loadAppointments} startIcon={<RefreshIcon />}>
-                  Refresh
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {!loading && filteredAppointments.length > 0 && (
-            <Stack spacing={3}>
-              {filteredAppointments.map((appointment) => {
-                const startTimeLabel = format(new Date(appointment.startTime), 'h:mm a');
-                const disableArrived = statusRank(appointment.status) >= statusRank('arrived');
-                const disableInService = statusRank(appointment.status) >= statusRank('in_service');
-                const disableCompleted = statusRank(appointment.status) >= statusRank('completed');
-                const summary = appointment.contactId ? taskSummary[appointment.contactId] : undefined;
-
-                return (
-                  <Card
-                    key={appointment.eventId}
-                    sx={{
-                      borderRadius: 4,
-                      border: (theme) => `1px solid ${theme.palette.divider}`,
-                      boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)'
-                    }}
-                  >
-                    <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-                      <Stack spacing={3}>
-                        <Stack
-                          direction={{ xs: 'column', md: 'row' }}
-                          spacing={3}
-                          justifyContent="space-between"
-                          alignItems={{ xs: 'flex-start', md: 'center' }}
-                        >
-                          <Stack direction="row" spacing={2} alignItems="center" sx={{ width: '100%' }}>
-                            <Avatar
-                              sx={{
-                                bgcolor: appointment.calendarColor ?? 'primary.main',
-                                color: 'common.white',
-                                width: 56,
-                                height: 56,
-                                fontWeight: 600
-                              }}
-                            >
-                              {getInitials(appointment.contactName)}
-                            </Avatar>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5, flexWrap: 'wrap' }}>
-                                <ScheduleIcon fontSize="small" color="action" />
-                                <Typography variant="body2" color="text.secondary">
-                                  {startTimeLabel}
-                                  {appointment.calendarName ? ` • ${appointment.calendarName}` : ''}
-                                </Typography>
-                              </Stack>
-                              <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5, wordBreak: 'break-word' }}>
-                                {appointment.contactName}
-                              </Typography>
-                              <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
-                                {appointment.title}
-                              </Typography>
-                            </Box>
-                          </Stack>
-                          <Stack spacing={1} alignItems={{ xs: 'flex-start', md: 'flex-end' }}>
-                            <StatusBadge status={appointment.status} />
-                            {appointment.lastStatusAt && (
-                              <Typography variant="caption" color="text.secondary">
-                                Updated {format(new Date(appointment.lastStatusAt), 'h:mm a')}
-                              </Typography>
-                            )}
-                            {appointment.contactId && (
-                              <Chip
-                                size="small"
-                                onClick={() => handleTaskDrawerOpen(appointment)}
-                                icon={<TaskAltIcon fontSize="small" />}
-                                label={summary ? `${summary.open} open task${summary.open === 1 ? '' : 's'}` : 'Track tasks'}
-                                color={summary && summary.open > 0 ? 'warning' : 'default'}
-                                variant={summary && summary.open > 0 ? 'filled' : 'outlined'}
-                                sx={{ cursor: 'pointer' }}
-                              />
-                            )}
-                          </Stack>
-                        </Stack>
-
-                        <Divider />
-
-                        <Stack direction={{ xs: 'column', md: 'row' }} spacing={3}>
-                          <Box flex={1}>
-                            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
-                              CONTACT
-                            </Typography>
-                            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                              {appointment.contactPhone && (
-                                <Chip
-                                  component="a"
-                                  href={`tel:${appointment.contactPhone}`}
-                                  clickable
-                                  icon={<PhoneIcon fontSize="small" />}
-                                  label={appointment.contactPhone}
-                                  variant="outlined"
-                                  size="small"
-                                />
-                              )}
-                              {appointment.contactEmail && (
-                                <Chip
-                                  component="a"
-                                  href={`mailto:${appointment.contactEmail}`}
-                                  clickable
-                                  icon={<EmailIcon fontSize="small" />}
-                                  label={appointment.contactEmail}
-                                  variant="outlined"
-                                  size="small"
-                                />
-                              )}
-                              {!appointment.contactPhone && !appointment.contactEmail && (
-                                <Typography variant="body2" color="text.secondary">
-                                  No contact details on file.
-                                </Typography>
-                              )}
-                            </Stack>
-                          </Box>
-                          <Box flex={1}>
-                            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
-                              PETS
-                            </Typography>
-                            <PetChips pets={appointment.pets} loading={false} />
-                          </Box>
-                          <Box flex={1}>
-                            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
-                              STATUS TRACKER
-                            </Typography>
-                            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                              {statusOrder.map((stage) => (
-                                <Chip
-                                  key={stage}
-                                  label={statusLabel[stage]}
-                                  size="small"
-                                  color={statusRank(appointment.status) >= statusRank(stage) ? statusChipColor[stage] : 'default'}
-                                  variant={statusRank(appointment.status) >= statusRank(stage) ? 'filled' : 'outlined'}
-                                />
-                              ))}
-                            </Stack>
-                          </Box>
-                        </Stack>
-
-                        <Divider />
-
-                        <Stack
-                          direction={{ xs: 'column', md: 'row' }}
-                          spacing={1.5}
-                          alignItems={{ xs: 'stretch', md: 'center' }}
-                          justifyContent="space-between"
-                        >
-                          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap" useFlexGap>
-                            <Button
-                              variant="outlined"
-                              startIcon={<TimelineIcon />}
-                              disabled={disableArrived}
-                              onClick={() => handleStatusChange(appointment, 'arrived')}
-                            >
-                              Check-In
-                            </Button>
-                            <Button
-                              variant="outlined"
-                              startIcon={<CheckCircleOutlineIcon />}
-                              disabled={disableInService}
-                              onClick={() => handleStatusChange(appointment, 'in_service')}
-                            >
-                              In Service
-                            </Button>
-                            <Button
-                              variant="contained"
-                              startIcon={<CheckCircleOutlineIcon />}
-                              disabled={disableCompleted}
-                              onClick={() => handleStatusChange(appointment, 'completed')}
-                            >
-                              Completed
-                            </Button>
-                          </Stack>
-                          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                            <Button variant="text" startIcon={<NoteAddIcon />} onClick={() => openNoteModal(appointment)}>
-                              Add Note
-                            </Button>
-                            <Button
-                              variant="text"
-                              startIcon={<TaskAltIcon />}
-                              onClick={() => handleTaskDrawerOpen(appointment)}
-                              disabled={!appointment.contactId}
-                            >
-                              {summary ? `Tasks (${summary.open})` : 'Follow-up tasks'}
-                            </Button>
-                          </Stack>
-                        </Stack>
-                      </Stack>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </Stack>
-          )}
         </Stack>
 
         <AddNoteModal
