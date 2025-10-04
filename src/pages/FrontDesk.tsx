@@ -36,6 +36,7 @@ import StatusBadge, {
 import PetChips from '@/components/PetChips';
 import AddNoteModal from '@/components/AddNoteModal';
 import TaskDrawer from '@/components/TaskDrawer';
+import BoardingCapacityPanel from '@/components/BoardingCapacityPanel';
 import {
   ContactNote,
   Pet,
@@ -628,6 +629,8 @@ const FrontDeskPage: React.FC = () => {
             </Stack>
           </Box>
 
+          <BoardingCapacityPanel locationId={locationId} />
+
           <Stack
             direction={{ xs: 'column', md: 'row' }}
             spacing={2}
@@ -912,3 +915,7 @@ const FrontDeskPage: React.FC = () => {
 };
 
 export default FrontDeskPage;
+
+
+
+

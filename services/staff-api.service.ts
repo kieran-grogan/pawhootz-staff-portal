@@ -361,6 +361,40 @@ export const getCalendarEvents = async (
     throw error;
   }
 };
+/**
+ * Get calendar metadata by ID.
+ * Docs: https://marketplace.gohighlevel.com/docs/ghl/calendars/calendars#get-calendar
+ */
+export const getCalendarById = async (calendarId: string): Promise<Record<string, unknown>> => {
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    const axiosInstance = getAuthenticatedAxios();
+
+    const response = await axiosInstance.get(`/calendars/${calendarId}`, {
+      params: { locationId }
+    });
+
+    const raw = response.data as unknown;
+    const calendar =
+      raw && typeof raw === 'object' && 'calendar' in raw
+        ? (raw as { calendar?: Record<string, unknown> }).calendar
+        : raw;
+
+    if (!calendar || typeof calendar !== 'object') {
+      throw new Error(`Calendar ${calendarId} not found.`);
+    }
+
+    return calendar as Record<string, unknown>;
+  } catch (error) {
+    console.error(`Error fetching calendar ${calendarId}:`, error);
+    throw error;
+  }
+};
 
 /**
  * Get events for a specific group
@@ -1196,3 +1230,4 @@ export const getPetsForContact = async (contactId: string): Promise<PetRecord[]>
   const records = await Promise.all(petIds.map((id) => fetchPetRecord(id)));
   return records.filter((record): record is PetRecord => Boolean(record));
 };
+
