@@ -34,7 +34,7 @@ const StaffLogin: React.FC = () => {
   return (
     <Box sx={{ 
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
+      background: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
       position: 'relative',
       overflow: 'hidden',
       '&::before': {
@@ -44,7 +44,7 @@ const StaffLogin: React.FC = () => {
         left: '-50%',
         width: '200%',
         height: '200%',
-        background: 'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23003087" fill-opacity="0.02"%3E%3Ccircle cx="30" cy="30" r="1"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")',
+        background: 'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%235a2d91" fill-opacity="0.04"%3E%3Ccircle cx="30" cy="30" r="1"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")',
         animation: 'float 20s ease-in-out infinite',
         zIndex: 0
       },
@@ -87,7 +87,7 @@ const StaffLogin: React.FC = () => {
                   left: 0,
                   right: 0,
                   height: 4,
-                  background: 'linear-gradient(90deg, #003087 0%, #0066cc 50%, #003087 100%)'
+                  background: 'linear-gradient(90deg, #5a2d91 0%, #f36f21 50%, #5a2d91 100%)'
                 }
               }}
             >
@@ -107,13 +107,13 @@ const StaffLogin: React.FC = () => {
                     mb: { xs: 3, sm: 4 }
                   }}>
                     <Avatar
-                      src="https://storage.googleapis.com/msgsndr/mGAU84INytusQO0Fo5P9/media/67dd91d1e4e645daae873fe7.png"
-                      alt="Champion Dog Products"
+                      src="/assets/pawhootz-logo-gradient.png"
+                      alt="PawHootz Pet Resort"
                       sx={{ 
                         width: { xs: 80, sm: 100 }, 
                         height: { xs: 80, sm: 100 },
                         borderRadius: 3,
-                        boxShadow: '0 8px 32px rgba(0,48,135,0.3)',
+                        boxShadow: '0 8px 32px rgba(90,45,145,0.35)',
                         border: '3px solid rgba(255,255,255,0.8)',
                         background: 'linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7))',
                         p: 1.5
@@ -142,7 +142,7 @@ const StaffLogin: React.FC = () => {
                     component="h1" 
                     sx={{ 
                       fontWeight: 800, 
-                      background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                      background: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
                       backgroundClip: 'text',
                       WebkitBackgroundClip: 'text',
                       WebkitTextFillColor: 'transparent',
@@ -159,14 +159,14 @@ const StaffLogin: React.FC = () => {
                   <Typography 
                     variant="h6" 
                     sx={{ 
-                      color: '#64748b',
+                      color: '#6f6582',
                       textAlign: 'center',
                       fontWeight: 500,
                       fontSize: { xs: '1rem', sm: '1.125rem' },
                       mb: 2
                     }}
                   >
-                    Champion Dog Products
+                    PawHootz Pet Resort
                   </Typography>
 
                   {/* Status Chip */}
@@ -196,16 +196,16 @@ const StaffLogin: React.FC = () => {
                     elevation={0}
                     sx={{ 
                       p: { xs: 2.5, sm: 3 },
-                      background: 'linear-gradient(135deg, rgba(0,48,135,0.03) 0%, rgba(0,102,204,0.05) 100%)',
-                      border: '1px solid rgba(0,48,135,0.1)',
+                      background: 'linear-gradient(135deg, rgba(90,45,145,0.05) 0%, rgba(243,111,33,0.06) 100%)',
+                      border: '1px solid rgba(90,45,145,0.12)',
                       borderRadius: 3,
                       textAlign: 'center'
                     }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 2 }}>
                       <Avatar sx={{ 
-                        bgcolor: 'rgba(0,48,135,0.1)',
-                        color: '#003087',
+                        bgcolor: 'rgba(90,45,145,0.1)',
+                        color: '#5a2d91',
                         width: 40,
                         height: 40,
                         mr: 1.5
@@ -248,21 +248,21 @@ const StaffLogin: React.FC = () => {
                     endIcon={<ArrowForward />}
                     sx={{
                       width: '100%',
-                      background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                      background: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
                       py: { xs: 1.5, sm: 2 },
                       px: 4,
                       borderRadius: 3,
                       fontSize: { xs: '1rem', sm: '1.125rem' },
                       fontWeight: 700,
                       textTransform: 'none',
-                      boxShadow: '0 8px 32px rgba(0,48,135,0.3)',
+                      boxShadow: '0 8px 32px rgba(90,45,145,0.35)',
                       border: '1px solid rgba(255,255,255,0.1)',
                       position: 'relative',
                       overflow: 'hidden',
                       '&:hover': {
-                        background: 'linear-gradient(135deg, #002766 0%, #0052a3 100%)',
+                        background: 'linear-gradient(135deg, #3c1f66 0%, #c45418 100%)',
                         transform: 'translateY(-2px)',
-                        boxShadow: '0 12px 48px rgba(0,48,135,0.4)',
+                        boxShadow: '0 12px 48px rgba(90,45,145,0.45)',
                       },
                       '&:active': {
                         transform: 'translateY(0px)',
@@ -302,7 +302,7 @@ const StaffLogin: React.FC = () => {
                       mt: 3,
                       p: 2,
                       borderRadius: 2,
-                      background: 'rgba(248,250,252,0.8)',
+                      background: 'rgba(253,247,242,0.9)',
                       border: '1px solid rgba(0,0,0,0.05)'
                     }}
                   >
@@ -333,11 +333,11 @@ const StaffLogin: React.FC = () => {
                           width: 6,
                           height: 6,
                           borderRadius: '50%',
-                          background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                          background: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
                           flexShrink: 0
                         }} />
                         <Typography variant="body2" sx={{ 
-                          color: '#374151',
+                          color: '#2b1e38',
                           fontSize: { xs: '0.8rem', sm: '0.875rem' },
                           fontWeight: 500
                         }}>
@@ -357,7 +357,7 @@ const StaffLogin: React.FC = () => {
               sx={{ 
                 mt: { xs: 3, sm: 4 },
                 p: { xs: 2, sm: 3 },
-                background: 'rgba(255,255,255,0.8)',
+                background: 'rgba(255,255,255,0.85)',
                 backdropFilter: 'blur(10px)',
                 borderRadius: 3,
                 border: '1px solid rgba(0,0,0,0.05)',
@@ -381,12 +381,12 @@ const StaffLogin: React.FC = () => {
               <Typography 
                 variant="body2" 
                 sx={{ 
-                  color: '#64748b',
+                  color: '#6f6582',
                   fontSize: { xs: '0.8rem', sm: '0.875rem' },
                   lineHeight: 1.5
                 }}
               >
-                This portal is exclusively for Champion Dog Products staff members.
+                This portal is exclusively for PawHootz Pet Resort staff members.
                 <br />
                 Customer portal access is available separately for pet owners.
               </Typography>

@@ -1,19 +1,22 @@
 import { alpha, createTheme } from '@mui/material/styles';
 
+// PawHootz brand theme
 export const theme = createTheme({
   palette: {
     mode: 'light',
     primary: {
-      main: '#003087',
-      light: '#004ca3',
-      dark: '#002766',
-      contrastText: '#ffffff'
+      // Secondary brand color used for primary actions (purple)
+      main: '#5a2d91',
+      light: '#7d48c2',
+      dark: '#3c1f66',
+      contrastText: '#FFFFFF'
     },
     secondary: {
-      main: '#f50057',
-      light: '#ff5983',
-      dark: '#c51162',
-      contrastText: '#ffffff'
+      // Primary brand accent (orange)
+      main: '#f36f21',
+      light: '#ff904f',
+      dark: '#c45418',
+      contrastText: '#FFFFFF'
     },
     error: {
       main: '#d32f2f',
@@ -22,15 +25,15 @@ export const theme = createTheme({
       contrastText: '#ffffff'
     },
     warning: {
-      main: '#ed6c02',
-      light: '#ff9800',
-      dark: '#e65100',
+      main: '#f5a524',
+      light: '#fdd36c',
+      dark: '#c17c13',
       contrastText: '#ffffff'
     },
     info: {
-      main: '#0288d1',
-      light: '#03a9f4',
-      dark: '#01579b',
+      main: '#5a2d91',
+      light: '#7d48c2',
+      dark: '#3c1f66',
       contrastText: '#ffffff'
     },
     success: {
@@ -40,12 +43,12 @@ export const theme = createTheme({
       contrastText: '#ffffff'
     },
     background: {
-      default: '#fafafa',
-      paper: '#ffffff'
+      default: '#fdf7f2', // warm off-white
+      paper: '#FFFFFF'
     },
     text: {
-      primary: 'rgba(0, 0, 0, 0.87)',
-      secondary: 'rgba(0, 0, 0, 0.6)'
+      primary: '#2b1e38', // dark purple-gray
+      secondary: '#6f6582'
     }
   },
   shape: {
@@ -53,13 +56,18 @@ export const theme = createTheme({
   },
   spacing: 4,
   typography: {
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif',
+    h1: { fontSize: '2.5rem', fontWeight: 600 },
+    h2: { fontSize: '2rem', fontWeight: 600 },
+    h3: { fontSize: '1.5rem', fontWeight: 600 },
+    body1: { fontSize: '1rem', lineHeight: 1.5 },
     h6: {
       fontWeight: 600,
       letterSpacing: '0.02em'
     },
     button: {
       textTransform: 'none',
-      fontWeight: 700
+      fontWeight: 500
     }
   },
   components: {
@@ -76,7 +84,14 @@ export const theme = createTheme({
             outline: `3px solid ${alpha(muiTheme.palette.primary.main, 0.32)}`,
             outlineOffset: 2
           }
-        })
+        }),
+        containedPrimary: {
+          background: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
+          color: '#FFFFFF',
+          '&:hover': {
+            background: 'linear-gradient(135deg, #3c1f66 0%, #c45418 100%)'
+          }
+        }
       }
     },
     MuiCard: {
@@ -117,6 +132,13 @@ export const theme = createTheme({
         root: ({ theme: muiTheme }) => ({
           borderRadius: muiTheme.shape.borderRadius / 2
         })
+      }
+    },
+    MuiAppBar: {
+      styleOverrides: {
+        colorPrimary: {
+          background: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)'
+        }
       }
     }
   }

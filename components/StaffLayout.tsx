@@ -76,7 +76,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
   const drawerContent = (
     <Box sx={{ 
       height: '100%', 
-      background: 'linear-gradient(145deg, #001a4d 0%, #003087 50%, #004ca3 100%)',
+      background: 'linear-gradient(145deg, #3c1f66 0%, #5a2d91 50%, #f36f21 100%)',
       position: 'relative',
       overflow: 'hidden',
       '&::before': {
@@ -102,8 +102,8 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Avatar
-              src="https://storage.googleapis.com/msgsndr/mGAU84INytusQO0Fo5P9/media/67dd91d1e4e645daae873fe7.png"
-              alt="Champion Dog Products"
+              src="/assets/pawhootz-logo-circle.png"
+              alt="PawHootz Pet Resort"
               sx={{ 
                 width: { xs: 36, sm: 44 }, 
                 height: { xs: 36, sm: 44 },
@@ -118,14 +118,14 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                 fontSize: '0.85rem',
                 letterSpacing: '0.5px'
               }}>
-                CHAMPION
+                PawHootz
               </Typography>
               <Typography variant="caption" sx={{ 
                 color: 'rgba(255,255,255,0.8)',
                 fontSize: '0.7rem',
                 fontWeight: 500
               }}>
-                Dog Products
+                Pet Resort
               </Typography>
             </Box>
           </Box>
@@ -312,7 +312,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
     <Box sx={{ 
       display: 'flex', 
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)'
+      background: '#fdf7f2'
     }}>
       {/* Mobile drawer */}
       <Drawer
@@ -385,9 +385,9 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                 sx={{ 
                   mr: 2, 
                   display: { lg: 'none' },
-                  background: 'rgba(0,48,135,0.1)',
+                  background: 'rgba(90,45,145,0.1)',
                   '&:hover': { 
-                    background: 'rgba(0,48,135,0.2)',
+                    background: 'rgba(90,45,145,0.2)',
                     transform: 'scale(1.05)'
                   },
                   transition: 'all 0.2s ease'
@@ -403,13 +403,13 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                   flexGrow: 1, 
                   fontWeight: 700,
                   fontSize: { xs: '1.1rem', sm: '1.3rem' },
-                  background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                  background: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
                   backgroundClip: 'text',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent'
                 }}
               >
-                Champion Staff Portal
+                PawHootz Staff Portal
               </Typography>
 
               {/* Desktop Actions */}
@@ -421,10 +421,10 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                 <IconButton
                   size="large"
                   sx={{ 
-                    color: '#64748b',
+                    color: '#6f6582',
                     '&:hover': { 
-                      bgcolor: 'rgba(0,48,135,0.1)',
-                      color: '#003087'
+                      bgcolor: 'rgba(90,45,145,0.1)',
+                      color: '#5a2d91'
                     }
                   }}
                 >

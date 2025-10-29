@@ -108,10 +108,10 @@ const renderTextWithLinks = (text: string) => {
             rel="noopener noreferrer"
             sx={{ 
               wordBreak: 'break-all',
-              color: '#0066cc',
-              textDecorationColor: 'rgba(0,102,204,0.3)',
+              color: '#5a2d91',
+              textDecorationColor: 'rgba(90,45,145,0.3)',
               '&:hover': {
-                textDecorationColor: '#0066cc'
+                textDecorationColor: '#5a2d91'
               }
             }}
           >
