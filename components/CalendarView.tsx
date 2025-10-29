@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { alpha, darken, PaletteColor } from '@mui/material/styles';
 import {
   Box,
   Card,
@@ -97,6 +98,14 @@ type FilterType = 'all' | 'calendar' | 'group' | 'user';
 const CalendarView: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const primaryGradient = theme.customGradients?.primary || `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.light ?? theme.palette.primary.main} 100%)`;
+  const primaryLight = theme.palette.primary.light ?? theme.palette.primary.main;
+  const primaryGradientSubtle = `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.05)} 0%, ${alpha(primaryLight, 0.08)} 100%)`;
+  const primaryGradientHover = theme.customGradients?.primaryHover || `linear-gradient(135deg, ${darken(theme.palette.primary.main, 0.1)} 0%, ${darken(primaryLight, 0.05)} 100%)`;
+  const neutralCardShadow = `0 2px 4px ${alpha(theme.palette.common.black, 0.05)}`;
+  const accentShadowStrong = `0 8px 24px ${alpha(theme.palette.primary.main, 0.3)}`;
+  const accentShadowSoft = `0 4px 12px ${alpha(theme.palette.primary.main, 0.1)}`;
+  const neutralGradient = `linear-gradient(135deg, ${alpha(theme.palette.text.secondary, 0.2)} 0%, ${alpha(theme.palette.text.secondary, 0.4)} 100%)`;
   const isTablet = useMediaQuery(theme.breakpoints.down('lg'));
 
   // State
@@ -307,8 +316,8 @@ const CalendarView: React.FC = () => {
           elevation={0}
           sx={{ 
             mb: 3,
-            background: 'linear-gradient(135deg, rgba(0,48,135,0.05) 0%, rgba(0,102,204,0.08) 100%)',
-            border: '1px solid rgba(0,48,135,0.1)',
+            background: primaryGradientSubtle,
+            border: `1px solid ${alpha(theme.palette.primary.main, 0.1)}`,
             borderRadius: 4,
             overflow: 'hidden'
           }}
@@ -323,7 +332,7 @@ const CalendarView: React.FC = () => {
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Avatar sx={{ 
-                  bgcolor: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                  bgcolor: primaryGradient,
                   width: { xs: 40, sm: 48 },
                   height: { xs: 40, sm: 48 }
                 }}>
@@ -335,7 +344,7 @@ const CalendarView: React.FC = () => {
                     sx={{ 
                       fontWeight: 800,
                       fontSize: { xs: '1.5rem', sm: '2rem', md: '2.25rem' },
-                      background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                      background: primaryGradient,
                       backgroundClip: 'text',
                       WebkitBackgroundClip: 'text',
                       WebkitTextFillColor: 'transparent',
@@ -365,11 +374,11 @@ const CalendarView: React.FC = () => {
                   size={isMobile ? "small" : "medium"}
                   sx={{
                     '& .MuiButton-root': {
-                      borderColor: 'rgba(0,48,135,0.2)',
+                      borderColor: alpha(theme.palette.primary.main, 0.2),
                       borderRadius: 2,
                       '&:hover': {
-                        borderColor: 'rgba(0,48,135,0.4)',
-                        background: 'rgba(0,48,135,0.05)'
+                        borderColor: alpha(theme.palette.primary.main, 0.4),
+                        background: alpha(theme.palette.primary.main, 0.05)
                       }
                     }
                   }}
@@ -377,9 +386,9 @@ const CalendarView: React.FC = () => {
                   <IconButton 
                     onClick={() => navigateDate('prev')}
                     sx={{ 
-                      color: '#64748b',
+                      color: theme.palette.text.secondary,
                       '&:hover': { 
-                        bgcolor: 'rgba(0,48,135,0.1)',
+                        bgcolor: alpha(theme.palette.primary.main, 0.1),
                         transform: 'scale(1.05)'
                       },
                       transition: 'all 0.2s ease'
@@ -396,14 +405,14 @@ const CalendarView: React.FC = () => {
                       px: { xs: 2, sm: 3 },
                       py: 1,
                       fontWeight: 600,
-                      color: '#003087',
-                      borderColor: 'rgba(0,48,135,0.3)',
-                      background: 'rgba(255,255,255,0.8)',
+                      color: theme.palette.primary.main,
+                      borderColor: alpha(theme.palette.primary.main, 0.3),
+                      background: alpha(theme.palette.common.white, 0.8),
                       '&:hover': {
-                        background: 'rgba(0,48,135,0.1)',
-                        borderColor: 'rgba(0,48,135,0.4)',
+                        background: alpha(theme.palette.primary.main, 0.1),
+                        borderColor: alpha(theme.palette.primary.main, 0.4),
                         transform: 'translateY(-1px)',
-                        boxShadow: '0 4px 12px rgba(0,48,135,0.15)'
+                        boxShadow: accentShadowStrong
                       },
                       transition: 'all 0.3s ease'
                     }}
@@ -414,9 +423,9 @@ const CalendarView: React.FC = () => {
                   <IconButton 
                     onClick={() => navigateDate('next')}
                     sx={{ 
-                      color: '#64748b',
+                      color: theme.palette.text.secondary,
                       '&:hover': { 
-                        bgcolor: 'rgba(0,48,135,0.1)',
+                        bgcolor: alpha(theme.palette.primary.main, 0.1),
                         transform: 'scale(1.05)'
                       },
                       transition: 'all 0.2s ease'
@@ -439,9 +448,9 @@ const CalendarView: React.FC = () => {
         elevation={0}
         sx={{ 
           mb: 3,
-          background: 'rgba(255,255,255,0.9)',
+          background: alpha(theme.palette.common.white, 0.9),
           backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(0,0,0,0.05)',
+          border: `1px solid ${alpha(theme.palette.common.black, 0.05)}`,
           borderRadius: 4,
           overflow: 'hidden'
         }}
@@ -454,8 +463,8 @@ const CalendarView: React.FC = () => {
             mb: 3 
           }}>
             <Avatar sx={{ 
-              bgcolor: 'rgba(99, 102, 241, 0.1)',
-              color: '#6366f1',
+              bgcolor: alpha(theme.palette.info.light || theme.palette.info.main, 0.1),
+              color: theme.palette.info.light || theme.palette.info.main,
               width: 40,
               height: 40
             }}>
@@ -464,7 +473,7 @@ const CalendarView: React.FC = () => {
             <Box>
               <Typography variant="h6" sx={{ 
                 fontWeight: 700,
-                color: '#1e293b',
+                color: theme.palette.text.primary,
                 fontSize: { xs: '1.1rem', sm: '1.25rem' }
               }}>
                 Calendar Filters
@@ -503,18 +512,18 @@ const CalendarView: React.FC = () => {
                         borderRadius: 2,
                         py: 1.5,
                         background: viewType === view 
-                          ? 'linear-gradient(135deg, #003087 0%, #0066cc 100%)'
-                          : 'rgba(255,255,255,0.9)',
-                        borderColor: viewType === view ? 'transparent' : 'rgba(0,48,135,0.2)',
-                        color: viewType === view ? 'white' : '#64748b',
+                          ? primaryGradient
+                          : alpha(theme.palette.common.white, 0.9),
+                        borderColor: viewType === view ? 'transparent' : alpha(theme.palette.primary.main, 0.2),
+                        color: viewType === view ? theme.palette.common.white : theme.palette.text.secondary,
                         '&:hover': {
                           background: viewType === view 
-                            ? 'linear-gradient(135deg, #002766 0%, #0052a3 100%)'
-                            : 'rgba(0,48,135,0.05)',
+                            ? primaryGradientHover
+                            : alpha(theme.palette.primary.main, 0.05),
                           transform: 'translateY(-1px)',
                           boxShadow: viewType === view 
-                            ? '0 8px 24px rgba(0,48,135,0.3)'
-                            : '0 4px 12px rgba(0,48,135,0.1)'
+                            ? accentShadowStrong
+                            : accentShadowSoft
                         },
                         transition: 'all 0.3s ease'
                       }}
@@ -592,17 +601,25 @@ const CalendarView: React.FC = () => {
 
   const getStatusColor = (status: string) => {
     const statusLower = status.toLowerCase();
-    
+
+    const makeColor = (paletteColor: PaletteColor) => ({
+      bg: paletteColor.main,
+      text: paletteColor.contrastText ?? theme.palette.common.white
+    });
+
     if (statusLower.includes('confirmed')) {
-      return { bg: '#10b981', text: '#ffffff' };
+      return makeColor(theme.palette.success);
     } else if (statusLower.includes('pending')) {
-      return { bg: '#f59e0b', text: '#ffffff' };
+      return makeColor(theme.palette.warning);
     } else if (statusLower.includes('cancelled')) {
-      return { bg: '#ef4444', text: '#ffffff' };
+      return makeColor(theme.palette.error);
     } else if (statusLower.includes('completed')) {
-      return { bg: '#8b5cf6', text: '#ffffff' };
+      return makeColor(theme.palette.info);
     } else {
-      return { bg: '#6b7280', text: '#ffffff' };
+      return {
+        bg: theme.palette.grey[600],
+        text: theme.palette.getContrastText(theme.palette.grey[600])
+      };
     }
   };
 
@@ -610,7 +627,7 @@ const CalendarView: React.FC = () => {
     if (loading) {
       return (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress size={40} sx={{ color: '#003087' }} />
+          <CircularProgress size={40} sx={{ color: theme.palette.primary.main }} />
         </Box>
       );
     }
@@ -629,14 +646,14 @@ const CalendarView: React.FC = () => {
           <Avatar sx={{ 
             width: 80, 
             height: 80, 
-            bgcolor: 'rgba(0,48,135,0.1)',
-            color: '#003087',
+            bgcolor: alpha(theme.palette.primary.main, 0.1),
+            color: theme.palette.primary.main,
             mx: 'auto',
             mb: 2
           }}>
             <CalendarToday sx={{ fontSize: 40 }} />
           </Avatar>
-          <Typography variant="h5" sx={{ color: '#1e293b', fontWeight: 700, mb: 1 }}>
+          <Typography variant="h5" sx={{ color: theme.palette.text.primary, fontWeight: 700, mb: 1 }}>
             No appointments found
           </Typography>
           <Typography variant="body1" sx={{ color: 'text.secondary' }}>
@@ -670,25 +687,25 @@ const CalendarView: React.FC = () => {
                 sx={{
                   mb: 4,
                   borderRadius: 4,
-                  background: 'rgba(255,255,255,0.9)',
+                  background: alpha(theme.palette.common.white, 0.9),
                   backdropFilter: 'blur(20px)',
-                  border: '1px solid rgba(0,0,0,0.05)',
+                  border: `1px solid ${alpha(theme.palette.common.black, 0.05)}`,
                   overflow: 'hidden'
                 }}
               >
                 <Box sx={{
                   p: { xs: 2, sm: 3 },
                   background: isToday(new Date(date))
-                    ? 'linear-gradient(135deg, rgba(0,48,135,0.1) 0%, rgba(0,102,204,0.08) 100%)'
-                    : 'rgba(248,250,252,0.8)',
-                  borderBottom: '1px solid rgba(0,0,0,0.05)'
+                    ? primaryGradientSubtle
+                    : alpha(theme.palette.background.paper, 0.8),
+                  borderBottom: `1px solid ${alpha(theme.palette.common.black, 0.05)}`
                 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                     <Avatar sx={{ 
                       bgcolor: isToday(new Date(date)) 
-                        ? 'linear-gradient(135deg, #003087 0%, #0066cc 100%)'
-                        : 'rgba(100,116,139,0.1)',
-                      color: isToday(new Date(date)) ? 'white' : '#64748b',
+                        ? primaryGradient
+                        : alpha(theme.palette.text.secondary, 0.1),
+                      color: isToday(new Date(date)) ? theme.palette.common.white : theme.palette.text.secondary,
                       width: 48,
                       height: 48
                     }}>
@@ -699,7 +716,7 @@ const CalendarView: React.FC = () => {
                         variant="h6"
                         sx={{
                           fontWeight: 700,
-                          color: isToday(new Date(date)) ? '#003087' : '#1e293b',
+                          color: isToday(new Date(date)) ? theme.palette.primary.main : theme.palette.text.primary,
                           fontSize: { xs: '1.1rem', sm: '1.25rem' },
                           mb: 0.5
                         }}
@@ -711,7 +728,7 @@ const CalendarView: React.FC = () => {
                             size="small" 
                             sx={{ 
                               ml: 2, 
-                              background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                              background: primaryGradient,
                               color: 'white',
                               fontWeight: 700,
                               fontSize: '0.7rem'
@@ -741,15 +758,15 @@ const CalendarView: React.FC = () => {
                               sx={{
                                 cursor: 'pointer',
                                 borderRadius: 3,
-                                border: `2px solid ${event.calendarColor || '#039be5'}33`,
-                                background: `linear-gradient(135deg, ${event.calendarColor || '#039be5'}08, ${event.calendarColor || '#039be5'}15)`,
+                                border: `2px solid ${event.calendarColor || theme.palette.info.main}33`,
+                                background: `linear-gradient(135deg, ${event.calendarColor || theme.palette.info.main}08, ${event.calendarColor || theme.palette.info.main}15)`,
                                 transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                                 position: 'relative',
                                 overflow: 'hidden',
                                 '&:hover': {
                                   transform: 'translateY(-4px) scale(1.02)',
-                                  boxShadow: `0 12px 32px ${event.calendarColor || '#039be5'}25`,
-                                  border: `2px solid ${event.calendarColor || '#039be5'}66`,
+                                  boxShadow: `0 12px 32px ${event.calendarColor || theme.palette.info.main}25`,
+                                  border: `2px solid ${event.calendarColor || theme.palette.info.main}66`,
                                 },
                                 '&::before': {
                                   content: '""',
@@ -758,7 +775,7 @@ const CalendarView: React.FC = () => {
                                   left: 0,
                                   right: 0,
                                   height: 4,
-                                  background: `linear-gradient(90deg, ${event.calendarColor || '#039be5'}, ${event.calendarColor || '#039be5'}CC)`
+                                  background: `linear-gradient(90deg, ${event.calendarColor || theme.palette.info.main}, ${event.calendarColor || theme.palette.info.main}CC)`
                                 }
                               }}
                               onClick={() => handleEventClick(event)}
@@ -768,7 +785,7 @@ const CalendarView: React.FC = () => {
                                   <Avatar sx={{ 
                                     width: 32, 
                                     height: 32,
-                                    bgcolor: event.calendarColor || '#039be5',
+                                    bgcolor: event.calendarColor || theme.palette.info.main,
                                     fontSize: 14
                                   }}>
                                     <AccessTime sx={{ fontSize: 16 }} />
@@ -783,7 +800,7 @@ const CalendarView: React.FC = () => {
                                     </Typography>
                                     <Typography variant="subtitle1" sx={{ 
                                       fontWeight: 700,
-                                      color: '#1e293b',
+                                      color: theme.palette.text.primary,
                                       fontSize: '1rem',
                                       lineHeight: 1.3,
                                       mb: 1
@@ -802,9 +819,9 @@ const CalendarView: React.FC = () => {
                                           label={`🐕 ${petData.petData.name || petData.petData.pet_name || 'Pet'}`}
                                           size="small"
                                           sx={{
-                                            backgroundColor: 'rgba(76, 175, 80, 0.1)',
-                                            color: '#2e7d32',
-                                            border: '1px solid rgba(76, 175, 80, 0.3)',
+                                            backgroundColor: alpha(theme.palette.success.main, 0.1),
+                                            color: theme.palette.success.main,
+                                            border: `1px solid ${alpha(theme.palette.success.main, 0.3)}`,
                                             fontWeight: 600,
                                             fontSize: '0.65rem',
                                             height: 20
@@ -844,8 +861,8 @@ const CalendarView: React.FC = () => {
                                       sx={{ 
                                         fontSize: '0.7rem',
                                         height: 24,
-                                        borderColor: 'rgba(0,48,135,0.2)',
-                                        color: '#64748b',
+                                        borderColor: alpha(theme.palette.primary.main, 0.2),
+                                        color: theme.palette.text.secondary,
                                         fontWeight: 500
                                       }}
                                     />
@@ -896,8 +913,8 @@ const CalendarView: React.FC = () => {
       sx={{
         '& .MuiDialog-paper': {
           borderRadius: 4,
-          border: '1px solid rgba(0,0,0,0.05)',
-          background: 'rgba(255,255,255,0.95)',
+          border: `1px solid ${alpha(theme.palette.common.black, 0.05)}`,
+          background: alpha(theme.palette.common.white, 0.95),
           backdropFilter: 'blur(20px)'
         }
       }}
@@ -907,12 +924,12 @@ const CalendarView: React.FC = () => {
           <DialogTitle sx={{ p: 0 }}>
             <Box sx={{ 
               p: 3,
-              background: `linear-gradient(135deg, ${selectedEvent.calendarColor || '#039be5'}15, ${selectedEvent.calendarColor || '#039be5'}08)`,
-              borderBottom: '1px solid rgba(0,0,0,0.05)'
+              background: `linear-gradient(135deg, ${selectedEvent.calendarColor || theme.palette.info.main}15, ${selectedEvent.calendarColor || theme.palette.info.main}08)`,
+              borderBottom: `1px solid ${alpha(theme.palette.common.black, 0.05)}`
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Avatar sx={{ 
-                  bgcolor: selectedEvent.calendarColor || '#039be5',
+                  bgcolor: selectedEvent.calendarColor || theme.palette.info.main,
                   width: 56,
                   height: 56
                 }}>
@@ -921,7 +938,7 @@ const CalendarView: React.FC = () => {
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="h5" sx={{ 
                     fontWeight: 700,
-                    color: '#1e293b',
+                    color: theme.palette.text.primary,
                     mb: 0.5
                   }}>
                     {selectedEvent.title}
@@ -945,7 +962,7 @@ const CalendarView: React.FC = () => {
               <Box>
                 <Typography variant="h6" sx={{ 
                   mb: 2, 
-                  color: '#003087',
+                  color: theme.palette.primary.main,
                   fontWeight: 700,
                   display: 'flex',
                   alignItems: 'center',
@@ -996,8 +1013,8 @@ const CalendarView: React.FC = () => {
                     </Typography>
                     <Paper sx={{ 
                       p: 2, 
-                      bgcolor: 'rgba(248,250,252,0.8)',
-                      border: '1px solid rgba(0,0,0,0.05)',
+                      bgcolor: alpha(theme.palette.background.paper, 0.8),
+                      border: `1px solid ${alpha(theme.palette.common.black, 0.05)}`,
                       borderRadius: 2
                     }}>
                       <Typography variant="body1">{selectedEvent.notes}</Typography>
@@ -1013,7 +1030,7 @@ const CalendarView: React.FC = () => {
                 <Box>
                   <Typography variant="h6" sx={{ 
                     mb: 2, 
-                    color: '#003087',
+                    color: theme.palette.primary.main,
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
@@ -1023,14 +1040,14 @@ const CalendarView: React.FC = () => {
                   </Typography>
                   <Paper sx={{ 
                     p: 2, 
-                    bgcolor: 'rgba(248,250,252,0.8)',
-                    border: '1px solid rgba(0,0,0,0.05)',
+                    bgcolor: alpha(theme.palette.background.paper, 0.8),
+                    border: `1px solid ${alpha(theme.palette.common.black, 0.05)}`,
                     borderRadius: 2
                   }}>
                     <Grid container spacing={2}>
                       <Grid item xs={12}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-                          <Avatar sx={{ bgcolor: 'rgba(0,48,135,0.1)', color: '#003087' }}>
+                          <Avatar sx={{ bgcolor: alpha(theme.palette.primary.main, 0.1), color: theme.palette.primary.main }}>
                             <Person />
                           </Avatar>
                           <Typography variant="h6" sx={{ fontWeight: 600 }}>
@@ -1062,7 +1079,7 @@ const CalendarView: React.FC = () => {
                 <Box>
                   <Typography variant="h6" sx={{ 
                     mb: 2, 
-                    color: '#003087',
+                    color: theme.palette.primary.main,
                     fontWeight: 700,
                     display: 'flex', 
                     alignItems: 'center', 
@@ -1076,14 +1093,14 @@ const CalendarView: React.FC = () => {
                       sx={{ 
                         mb: 2,
                         p: 2.5,
-                        border: pet.isCurrentlyBooked ? '2px solid #10b981' : '1px solid rgba(0,0,0,0.05)',
+                        border: pet.isCurrentlyBooked ? `2px solid ${theme.palette.success.main}` : `1px solid ${alpha(theme.palette.common.black, 0.05)}`,
                         borderRadius: 3,
-                        bgcolor: pet.isCurrentlyBooked ? 'rgba(16,185,129,0.05)' : 'rgba(248,250,252,0.8)'
+                        bgcolor: pet.isCurrentlyBooked ? alpha(theme.palette.success.main, 0.05) : alpha(theme.palette.background.paper, 0.8)
                       }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
                         <Avatar sx={{ 
-                          bgcolor: pet.isCurrentlyBooked ? '#10b981' : 'rgba(0,48,135,0.1)',
+                          bgcolor: pet.isCurrentlyBooked ? theme.palette.success.main : alpha(theme.palette.primary.main, 0.1),
                           color: 'white'
                         }}>
                           <Pets />
@@ -1091,7 +1108,7 @@ const CalendarView: React.FC = () => {
                         <Box>
                           <Typography variant="subtitle1" sx={{ 
                             fontWeight: 700,
-                            color: '#1e293b'
+                            color: theme.palette.text.primary
                           }}>
                             {pet.name}
                           </Typography>
@@ -1101,7 +1118,7 @@ const CalendarView: React.FC = () => {
                               size="small" 
                               sx={{ 
                                 mt: 0.5,
-                                bgcolor: '#10b981', 
+                                bgcolor: theme.palette.success.main, 
                                 color: 'white',
                                 fontWeight: 600,
                                 fontSize: '0.7rem'
@@ -1161,7 +1178,7 @@ const CalendarView: React.FC = () => {
                           </Typography>
                           <Typography variant="body1" sx={{ 
                             fontStyle: 'italic',
-                            color: '#374151'
+                            color: theme.palette.text.secondary
                           }}>
                             {pet.notes || pet.bookingNotes || pet.eventNotes}
                           </Typography>
@@ -1183,11 +1200,11 @@ const CalendarView: React.FC = () => {
                 px: 4,
                 py: 1.5,
                 fontWeight: 600,
-                background: 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
+                background: neutralGradient,
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #475569 0%, #334155 100%)',
+                  background: neutralGradient,
                   transform: 'translateY(-1px)',
-                  boxShadow: '0 8px 24px rgba(100,116,139,0.3)'
+                  boxShadow: `0 8px 24px ${alpha(theme.palette.info.dark || theme.palette.info.main, 0.3)}`
                 },
                 transition: 'all 0.3s ease'
               }}

@@ -11,6 +11,7 @@ import {
   useTheme,
   useMediaQuery
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import {
   Schedule,
   EventAvailable,
@@ -51,6 +52,10 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const primaryLight = theme.palette.primary.light ?? theme.palette.primary.main;
+  const primaryGradient =
+    theme.customGradients.primary || `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${primaryLight} 100%)`;
+  const timelineLineGradient = `linear-gradient(to bottom, ${alpha(theme.palette.primary.main, 0.3)}, ${alpha(primaryLight, 0.1)})`;
 
   // Sort events by start time
   const sortedEvents = [...events].sort((a, b) => {
@@ -93,18 +98,18 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
           <Avatar sx={{
             width: 64,
             height: 64,
-            bgcolor: 'rgba(0,48,135,0.1)',
-            color: '#003087',
+            bgcolor: alpha(theme.palette.primary.main, 0.1),
+            color: theme.palette.primary.main,
             mb: 3
           }}>
             <CircularProgress 
               size={32} 
               thickness={4}
-              sx={{ color: '#003087' }} 
+              sx={{ color: theme.palette.primary.main }} 
             />
           </Avatar>
           <Typography variant="h6" sx={{ 
-            color: '#64748b',
+            color: theme.palette.text.secondary,
             fontWeight: 600,
             mb: 1
           }}>
@@ -154,7 +159,7 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
         }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
             <Avatar sx={{ 
-              bgcolor: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+              bgcolor: primaryGradient,
               width: { xs: 48, sm: 56 },
               height: { xs: 48, sm: 56 }
             }}>
@@ -165,7 +170,7 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                 variant="h4" 
                 sx={{ 
                   fontWeight: 800,
-                  background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                  background: primaryGradient,
                   backgroundClip: 'text',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
@@ -176,9 +181,9 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                 {dateDisplay}
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <EventAvailable sx={{ fontSize: 18, color: '#10b981' }} />
+                <EventAvailable sx={{ fontSize: 18, color: theme.palette.success.main }} />
                 <Typography variant="body1" sx={{ 
-                  color: '#64748b',
+                  color: theme.palette.text.secondary,
                   fontWeight: 600
                 }}>
                   {sortedEvents.length} appointment{sortedEvents.length !== 1 ? 's' : ''} scheduled
@@ -205,9 +210,9 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                 alignItems: 'center',
                 gap: 1
               }}>
-                <AccessTime sx={{ fontSize: 16, color: '#10b981' }} />
+                <AccessTime sx={{ fontSize: 16, color: theme.palette.success.main }} />
                 <Typography variant="caption" sx={{ 
-                  color: '#059669',
+                  color: theme.palette.success.dark || theme.palette.success.main,
                   fontWeight: 700
                 }}>
                   {format(new Date(sortedEvents[0].startTime), 'h:mm a')} - {format(new Date(sortedEvents[sortedEvents.length - 1].endTime), 'h:mm a')}
@@ -224,9 +229,9 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                 alignItems: 'center',
                 gap: 1
               }}>
-                <TrendingUp sx={{ fontSize: 16, color: '#3b82f6' }} />
+                <TrendingUp sx={{ fontSize: 16, color: theme.palette.info.main }} />
                 <Typography variant="caption" sx={{ 
-                  color: '#2563eb',
+                  color: theme.palette.info.dark || theme.palette.info.main,
                   fontWeight: 700
                 }}>
                   {Math.round((sortedEvents.length / businessHours.length) * 100)}% capacity
@@ -253,21 +258,21 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
               width: 80, 
               height: 80, 
               bgcolor: 'rgba(16,185,129,0.1)',
-              color: '#10b981',
+              color: theme.palette.success.main,
               mx: 'auto',
               mb: 3
             }}>
               <EventAvailable sx={{ fontSize: 40 }} />
             </Avatar>
             <Typography variant="h5" sx={{ 
-              color: '#1e293b',
+              color: theme.palette.text.primary,
               fontWeight: 700,
               mb: 2
             }}>
               No appointments today
             </Typography>
             <Typography variant="body1" sx={{ 
-              color: '#64748b',
+              color: theme.palette.text.secondary,
               maxWidth: 400,
               mx: 'auto',
               lineHeight: 1.6
@@ -287,7 +292,7 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                 top: 0, 
                 bottom: 0, 
                 width: '3px', 
-                background: 'linear-gradient(to bottom, rgba(0,48,135,0.3), rgba(0,102,204,0.1))',
+                background: timelineLineGradient,
                 borderRadius: '2px',
                 zIndex: 0 
               }} 
@@ -327,7 +332,7 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                             py: { xs: 0.5, sm: 0.75 },
                             borderRadius: 2,
                             background: hasEvents 
-                              ? 'linear-gradient(135deg, #003087 0%, #0066cc 100%)'
+                              ? primaryGradient
                               : 'rgba(248,250,252,0.9)',
                             border: hasEvents 
                               ? 'none'
@@ -340,7 +345,7 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                             variant="body2" 
                             sx={{ 
                               fontWeight: 700, 
-                              color: hasEvents ? 'white' : '#64748b',
+                              color: hasEvents ? theme.palette.common.white : theme.palette.text.secondary,
                               fontSize: { xs: '0.75rem', sm: '0.875rem' }
                             }}
                           >
@@ -356,11 +361,11 @@ const EventTimeline: React.FC<EventTimelineProps> = ({
                           height: { xs: '16px', sm: '20px' }, 
                           borderRadius: '50%', 
                           background: hasEvents 
-                            ? 'linear-gradient(135deg, #003087 0%, #0066cc 100%)'
+                            ? primaryGradient
                             : 'rgba(203,213,225,0.8)',
                           border: '3px solid white',
                           boxShadow: hasEvents 
-                            ? '0 4px 12px rgba(0,48,135,0.3)'
+                            ? `0 4px 12px ${alpha(theme.palette.primary.main, 0.3)}`
                             : '0 2px 8px rgba(0,0,0,0.1)',
                           zIndex: 2,
                           mt: 1,

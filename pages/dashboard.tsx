@@ -31,6 +31,7 @@ import {
   useTheme,
   useMediaQuery
 } from '@mui/material';
+import { alpha, darken, lighten } from '@mui/material/styles';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
@@ -61,6 +62,7 @@ import {
   StaffTask
 } from '@/services/staff-api.service';
 import { format } from 'date-fns';
+import { clientConfig } from '@/config/clientConfig';
 
 // Additional type definitions
 interface Calendar {
@@ -92,38 +94,6 @@ interface FormattedEvent {
   contactId?: string;
 }
 
-// Function to parse text and render links
-const renderTextWithLinks = (text: string) => {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts = text.split(urlRegex);
-
-  return parts.map((part, index) => {
-    if (urlRegex.test(part)) {
-      if (part.startsWith('http')) {
-        return (
-          <Link 
-            key={index} 
-            href={part} 
-            target="_blank" 
-            rel="noopener noreferrer"
-            sx={{ 
-              wordBreak: 'break-all',
-              color: '#0066cc',
-              textDecorationColor: 'rgba(0,102,204,0.3)',
-              '&:hover': {
-                textDecorationColor: '#0066cc'
-              }
-            }}
-          >
-            {part}
-          </Link>
-        );
-      }
-    }
-    return part;
-  });
-};
-
 const Dashboard: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -139,6 +109,78 @@ const Dashboard: React.FC = () => {
   const [tasksLoading, setTasksLoading] = useState<boolean>(false);
   const [tasksError, setTasksError] = useState<string | null>(null);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
+
+  const primaryMain = theme.palette.primary.main;
+  const primaryLight = theme.palette.primary.light ?? lighten(primaryMain, 0.15);
+  const primaryDark = theme.palette.primary.dark ?? darken(primaryMain, 0.15);
+  const primaryGradient =
+    theme.customGradients?.primary || `linear-gradient(135deg, ${primaryMain} 0%, ${primaryLight} 100%)`;
+  const primarySurface = alpha(primaryMain, 0.12);
+  const primarySurfaceGradient = `linear-gradient(135deg, ${alpha(primaryMain, 0.08)} 0%, ${alpha(primaryDark, 0.12)} 100%)`;
+
+  const successMain = theme.palette.success.main;
+  const successDark = darken(successMain, 0.15);
+  const successSurface = alpha(successMain, 0.12);
+  const successSurfaceGradient = `linear-gradient(135deg, ${alpha(successMain, 0.08)} 0%, ${alpha(successDark, 0.12)} 100%)`;
+
+  const warningMain = theme.palette.warning.main;
+  const warningDark = theme.palette.warning.dark ?? darken(warningMain, 0.2);
+  const warningGradient =
+    theme.customGradients?.warning ||
+    `linear-gradient(135deg, ${lighten(warningMain, 0.12)} 0%, ${warningDark} 100%)`;
+  const warningSurface = alpha(warningMain, 0.12);
+  const warningSurfaceGradient = `linear-gradient(135deg, ${alpha(warningMain, 0.08)} 0%, ${alpha(warningDark, 0.12)} 100%)`;
+
+  const accentColors = clientConfig.colors?.accents ?? [];
+  const accentTeal = accentColors[0] ?? successMain;
+  const accentIndigo = accentColors[3] ?? theme.palette.secondary.main;
+
+  const accentTealDark = darken(accentTeal, 0.12);
+  const accentIndigoDark = darken(accentIndigo, 0.12);
+
+  const accentTealSurface = alpha(accentTeal, 0.12);
+  const accentIndigoSurface = alpha(accentIndigo, 0.12);
+
+  const accentTealSurfaceGradient = `linear-gradient(135deg, ${alpha(accentTeal, 0.08)} 0%, ${alpha(
+    accentTealDark,
+    0.12
+  )} 100%)`;
+  const accentIndigoSurfaceGradient = `linear-gradient(135deg, ${alpha(accentIndigo, 0.08)} 0%, ${alpha(
+    accentIndigoDark,
+    0.12
+  )} 100%)`;
+
+  const textSecondary = theme.palette.text.secondary;
+  const textPrimary = theme.palette.text.primary;
+
+  const renderTextWithLinks = (text: string) => {
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    const parts = text.split(urlRegex);
+
+    return parts.map((part, index) => {
+      if (urlRegex.test(part) && part.startsWith('http')) {
+        return (
+          <Link
+            key={index}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            sx={{
+              wordBreak: 'break-all',
+              color: primaryMain,
+              textDecorationColor: alpha(primaryMain, 0.3),
+              '&:hover': {
+                textDecorationColor: primaryMain
+              }
+            }}
+          >
+            {part}
+          </Link>
+        );
+      }
+      return part;
+    });
+  };
   
   useEffect(() => {
     // Fetch calendars when component mounts
@@ -354,7 +396,7 @@ const Dashboard: React.FC = () => {
             variant="h3" 
             sx={{ 
               fontWeight: 800,
-              background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+              background: primaryGradient,
               backgroundClip: 'text',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
@@ -365,7 +407,7 @@ const Dashboard: React.FC = () => {
             Good Morning! 
           </Typography>
           <Typography variant="h6" sx={{ 
-            color: '#64748b',
+            color: textSecondary,
             fontWeight: 500,
             fontSize: { xs: '1rem', sm: '1.125rem' }
           }}>
@@ -383,20 +425,20 @@ const Dashboard: React.FC = () => {
               sx={{
                 p: { xs: 2.5, sm: 3 },
                 borderRadius: 4,
-                background: 'linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(5,150,105,0.12) 100%)',
-                border: '1px solid rgba(16,185,129,0.2)',
+                background: successSurfaceGradient,
+                border: `1px solid ${alpha(successMain, 0.2)}`,
                 position: 'relative',
                 overflow: 'hidden',
                 transition: 'all 0.3s ease',
                 '&:hover': {
                   transform: 'translateY(-4px)',
-                  boxShadow: '0 12px 32px rgba(16,185,129,0.2)'
+                  boxShadow: `0 12px 32px ${alpha(successMain, 0.2)}`
                 }
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                 <Avatar sx={{ 
-                  bgcolor: '#10b981', 
+                  bgcolor: successMain, 
                   width: { xs: 48, sm: 56 }, 
                   height: { xs: 48, sm: 56 }
                 }}>
@@ -404,7 +446,7 @@ const Dashboard: React.FC = () => {
                 </Avatar>
                 <Typography variant="h3" sx={{ 
                   fontWeight: 800, 
-                  color: '#10b981',
+                  color: successMain,
                   fontSize: { xs: '2rem', sm: '2.5rem' }
                 }}>
                   {events.length}
@@ -412,13 +454,13 @@ const Dashboard: React.FC = () => {
               </Box>
               <Typography variant="h6" sx={{ 
                 fontWeight: 700, 
-                color: '#059669',
+                color: successMain,
                 mb: 0.5,
                 fontSize: { xs: '1rem', sm: '1.125rem' }
               }}>
                 Today's Appointments
               </Typography>
-              <Typography variant="body2" sx={{ color: '#64748b' }}>
+              <Typography variant="body2" sx={{ color: textSecondary }}>
                 {selectedDate ? format(selectedDate, 'EEEE, MMMM d') : 'No date selected'}
               </Typography>
             </Paper>
@@ -432,20 +474,20 @@ const Dashboard: React.FC = () => {
               sx={{
                 p: { xs: 2.5, sm: 3 },
                 borderRadius: 4,
-                background: 'linear-gradient(135deg, rgba(59,130,246,0.08) 0%, rgba(37,99,235,0.12) 100%)',
-                border: '1px solid rgba(59,130,246,0.2)',
+                background: primarySurfaceGradient,
+                border: `1px solid ${alpha(primaryMain, 0.2)}`,
                 position: 'relative',
                 overflow: 'hidden',
                 transition: 'all 0.3s ease',
                 '&:hover': {
                   transform: 'translateY(-4px)',
-                  boxShadow: '0 12px 32px rgba(59,130,246,0.2)'
+                  boxShadow: `0 12px 32px ${alpha(primaryMain, 0.2)}`
                 }
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                 <Avatar sx={{ 
-                  bgcolor: '#3b82f6', 
+                  bgcolor: primaryMain, 
                   width: { xs: 48, sm: 56 }, 
                   height: { xs: 48, sm: 56 }
                 }}>
@@ -453,7 +495,7 @@ const Dashboard: React.FC = () => {
                 </Avatar>
                 <Typography variant="h3" sx={{ 
                   fontWeight: 800, 
-                  color: '#3b82f6',
+                  color: primaryMain,
                   fontSize: { xs: '2rem', sm: '2.5rem' }
                 }}>
                   {tasks.length}
@@ -461,13 +503,13 @@ const Dashboard: React.FC = () => {
               </Box>
               <Typography variant="h6" sx={{ 
                 fontWeight: 700, 
-                color: '#2563eb',
+                color: primaryDark,
                 mb: 0.5,
                 fontSize: { xs: '1rem', sm: '1.125rem' }
               }}>
                 Pending Tasks
               </Typography>
-              <Typography variant="body2" sx={{ color: '#64748b' }}>
+              <Typography variant="body2" sx={{ color: textSecondary }}>
                 Action items to complete
               </Typography>
             </Paper>
@@ -481,20 +523,20 @@ const Dashboard: React.FC = () => {
               sx={{
                 p: { xs: 2.5, sm: 3 },
                 borderRadius: 4,
-                background: 'linear-gradient(135deg, rgba(139,92,246,0.08) 0%, rgba(124,58,237,0.12) 100%)',
-                border: '1px solid rgba(139,92,246,0.2)',
+                background: accentIndigoSurfaceGradient,
+                border: `1px solid ${alpha(accentIndigo, 0.2)}`,
                 position: 'relative',
                 overflow: 'hidden',
                 transition: 'all 0.3s ease',
                 '&:hover': {
                   transform: 'translateY(-4px)',
-                  boxShadow: '0 12px 32px rgba(139,92,246,0.2)'
+                  boxShadow: `0 12px 32px ${alpha(accentIndigo, 0.2)}`
                 }
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                 <Avatar sx={{ 
-                  bgcolor: '#8b5cf6', 
+                  bgcolor: accentIndigo, 
                   width: { xs: 48, sm: 56 }, 
                   height: { xs: 48, sm: 56 }
                 }}>
@@ -502,7 +544,7 @@ const Dashboard: React.FC = () => {
                 </Avatar>
                 <Typography variant="h3" sx={{ 
                   fontWeight: 800, 
-                  color: '#8b5cf6',
+                  color: accentIndigo,
                   fontSize: { xs: '2rem', sm: '2.5rem' }
                 }}>
                   {calendars.length}
@@ -510,13 +552,13 @@ const Dashboard: React.FC = () => {
               </Box>
               <Typography variant="h6" sx={{ 
                 fontWeight: 700, 
-                color: '#7c3aed',
+                color: accentIndigoDark,
                 mb: 0.5,
                 fontSize: { xs: '1rem', sm: '1.125rem' }
               }}>
                 Active Calendars
               </Typography>
-              <Typography variant="body2" sx={{ color: '#64748b' }}>
+              <Typography variant="body2" sx={{ color: textSecondary }}>
                 Available for viewing
               </Typography>
             </Paper>
@@ -530,20 +572,20 @@ const Dashboard: React.FC = () => {
               sx={{
                 p: { xs: 2.5, sm: 3 },
                 borderRadius: 4,
-                background: 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(217,119,6,0.12) 100%)',
-                border: '1px solid rgba(245,158,11,0.2)',
+                background: warningSurfaceGradient,
+                border: `1px solid ${alpha(warningMain, 0.2)}`,
                 position: 'relative',
                 overflow: 'hidden',
                 transition: 'all 0.3s ease',
                 '&:hover': {
                   transform: 'translateY(-4px)',
-                  boxShadow: '0 12px 32px rgba(245,158,11,0.2)'
+                  boxShadow: `0 12px 32px ${alpha(warningMain, 0.2)}`
                 }
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                 <Avatar sx={{ 
-                  bgcolor: '#f59e0b', 
+                  bgcolor: warningMain, 
                   width: { xs: 48, sm: 56 }, 
                   height: { xs: 48, sm: 56 }
                 }}>
@@ -551,7 +593,7 @@ const Dashboard: React.FC = () => {
                 </Avatar>
                 <Typography variant="h3" sx={{ 
                   fontWeight: 800, 
-                  color: '#f59e0b',
+                  color: warningMain,
                   fontSize: { xs: '2rem', sm: '2.5rem' }
                 }}>
                   {Math.round((events.length / Math.max(calendars.length, 1)) * 100)}%
@@ -559,13 +601,13 @@ const Dashboard: React.FC = () => {
               </Box>
               <Typography variant="h6" sx={{ 
                 fontWeight: 700, 
-                color: '#d97706',
+                color: warningDark,
                 mb: 0.5,
                 fontSize: { xs: '1rem', sm: '1.125rem' }
               }}>
                 Productivity
               </Typography>
-              <Typography variant="body2" sx={{ color: '#64748b' }}>
+              <Typography variant="body2" sx={{ color: textSecondary }}>
                 Daily activity score
       </Typography>
             </Paper>
@@ -600,14 +642,14 @@ const Dashboard: React.FC = () => {
               sx={{
                 p: { xs: 2.5, sm: 3 },
                 '&:hover': {
-                  background: 'rgba(0,48,135,0.02)'
+                  background: alpha(primaryDark, 0.05)
                 }
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
                 <Avatar sx={{ 
-                  bgcolor: 'rgba(59,130,246,0.1)',
-                  color: '#3b82f6',
+                  bgcolor: primarySurface,
+                  color: primaryMain,
                   width: 48,
                   height: 48
                 }}>
@@ -616,28 +658,28 @@ const Dashboard: React.FC = () => {
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="h6" sx={{ 
                     fontWeight: 700,
-                    color: '#1e293b',
+                    color: textPrimary,
                     fontSize: { xs: '1.125rem', sm: '1.25rem' }
                   }}>
                     Task Management
                   </Typography>
-                  <Typography variant="body2" sx={{ color: '#64748b' }}>
+                  <Typography variant="body2" sx={{ color: textSecondary }}>
                     {tasks.length > 0 ? `${tasks.length} pending tasks` : 'No pending tasks'}
                   </Typography>
                 </Box>
           {tasks.length > 0 && !tasksExpanded && (
-                  <Badge 
-                    badgeContent={tasks.length} 
-                    color="warning"
-                    sx={{
-                      '& .MuiBadge-badge': {
-                        background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                        color: 'white',
-                        fontWeight: 700
-                      }
-                    }}
-                  >
-                    <Notifications sx={{ color: '#f59e0b' }} />
+                <Badge 
+                  badgeContent={tasks.length} 
+                  color="warning"
+                  sx={{
+                    '& .MuiBadge-badge': {
+                      background: warningGradient,
+                      color: 'white',
+                      fontWeight: 700
+                    }
+                  }}
+                >
+                    <Notifications sx={{ color: warningMain }} />
                   </Badge>
                 )}
               </Box>
@@ -647,7 +689,7 @@ const Dashboard: React.FC = () => {
               <Box sx={{ p: { xs: 2.5, sm: 3 }, pt: 0 }}>
                 {tasksLoading && (
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 4 }}>
-                    <CircularProgress size={40} sx={{ color: '#3b82f6' }} />
+                    <CircularProgress size={40} sx={{ color: primaryMain }} />
                   </Box>
                 )}
                 
@@ -661,28 +703,28 @@ const Dashboard: React.FC = () => {
                   <Box sx={{ 
                     textAlign: 'center', 
                     py: 6,
-                    background: 'rgba(16,185,129,0.05)',
+                    background: accentTealSurfaceGradient,
                     borderRadius: 3,
-                    border: '1px solid rgba(16,185,129,0.1)'
+                    border: `1px solid ${alpha(accentTeal, 0.1)}`
                   }}>
                     <Avatar sx={{ 
                       width: 64, 
                       height: 64, 
-                      bgcolor: 'rgba(16,185,129,0.1)',
-                      color: '#10b981',
+                      bgcolor: accentTealSurface,
+                      color: successMain,
                       mx: 'auto',
                       mb: 2
                     }}>
                       <CheckCircle sx={{ fontSize: 32 }} />
                     </Avatar>
                     <Typography variant="h6" sx={{ 
-                      color: '#10b981', 
+                      color: successMain, 
                       fontWeight: 700,
                       mb: 1 
                     }}>
                       All caught up!
                     </Typography>
-                    <Typography variant="body1" sx={{ color: '#64748b' }}>
+                    <Typography variant="body1" sx={{ color: textSecondary }}>
                       No pending tasks at the moment. Great work!
                     </Typography>
                   </Box>
@@ -721,25 +763,25 @@ const Dashboard: React.FC = () => {
                       >
                         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Checkbox
-                  onChange={() => handleTaskCompleteToggle(task)}
-                  disabled={isUpdating || !task.contactId}
+                          <Checkbox
+                            onChange={() => handleTaskCompleteToggle(task)}
+                            disabled={isUpdating || !task.contactId}
                               size="medium"
                               sx={{
-                                color: '#64748b',
+                                color: textSecondary,
                                 '&.Mui-checked': {
-                                  color: '#10b981'
+                                  color: successMain
                                 },
                                 '&:hover': {
-                                  bgcolor: 'rgba(16,185,129,0.1)'
+                                  bgcolor: accentTealSurface
                                 }
                               }}
                             />
                             <Avatar sx={{ 
                               width: 32, 
                               height: 32,
-                              bgcolor: 'rgba(59,130,246,0.1)',
-                              color: '#3b82f6'
+                              bgcolor: primarySurface,
+                              color: primaryMain
                             }}>
                               <Assignment sx={{ fontSize: 18 }} />
                             </Avatar>
@@ -750,7 +792,7 @@ const Dashboard: React.FC = () => {
                     variant="subtitle1"
                     sx={{ 
                                 fontWeight: 700,
-                                color: '#1e293b',
+                                color: textPrimary,
                                 fontSize: { xs: '1rem', sm: '1.125rem' },
                                 mb: 0.5
                     }}
@@ -762,7 +804,7 @@ const Dashboard: React.FC = () => {
                     <Typography
                       variant="body2"
                       sx={{ 
-                                  color: '#64748b',
+                                  color: textSecondary,
                                   whiteSpace: 'pre-wrap',
                                   lineHeight: 1.6,
                                   mb: 1.5
@@ -776,15 +818,15 @@ const Dashboard: React.FC = () => {
                   {isValidDate && dueDateValue && (
                                 <Chip
                                   icon={<AccessTime />}
-                                  label={`Due: ${format(new Date(dueDateValue), 'MMM d, h:mm a')}`}
-                                  size="small"
+                              label={`Due: ${format(new Date(dueDateValue), 'MMM d, h:mm a')}`}
+                              size="small"
                       sx={{
-                                    background: 'rgba(245,158,11,0.1)',
-                                    color: '#d97706',
-                                    border: '1px solid rgba(245,158,11,0.2)',
+                                    background: warningSurface,
+                                    color: warningDark,
+                                    border: `1px solid ${alpha(warningMain, 0.2)}`,
                                     fontWeight: 600,
                                     '& .MuiChip-icon': {
-                                      color: '#d97706'
+                                      color: warningDark
                                     }
                                   }}
                                 />
@@ -805,7 +847,7 @@ const Dashboard: React.FC = () => {
                           {isUpdating && (
                             <CircularProgress 
                               size={24} 
-                              sx={{ color: '#3b82f6', mt: 1 }} 
+                              sx={{ color: primaryMain, mt: 1 }} 
                             />
                   )}
                 </Box>
@@ -832,11 +874,11 @@ const Dashboard: React.FC = () => {
             overflow: 'hidden'
           }}
         >
-          <Box sx={{ 
-            p: { xs: 2.5, sm: 3 },
-            background: 'linear-gradient(135deg, rgba(0,48,135,0.05) 0%, rgba(0,102,204,0.08) 100%)',
-            borderBottom: '1px solid rgba(0,0,0,0.05)'
-          }}>
+        <Box sx={{ 
+          p: { xs: 2.5, sm: 3 },
+          background: primarySurfaceGradient,
+          borderBottom: '1px solid rgba(0,0,0,0.05)'
+        }}>
             <Box sx={{ 
               display: 'flex', 
               flexDirection: { xs: 'column', lg: 'row' },
@@ -846,7 +888,7 @@ const Dashboard: React.FC = () => {
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Avatar sx={{ 
-                  bgcolor: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                  background: primaryGradient,
                   width: 56,
                   height: 56
                 }}>
@@ -857,7 +899,7 @@ const Dashboard: React.FC = () => {
                     variant="h5" 
                     sx={{ 
                       fontWeight: 800, 
-                      color: '#1e293b',
+                      color: textPrimary,
                       fontSize: { xs: '1.25rem', sm: '1.5rem' },
                       mb: 0.5
                     }}
@@ -865,7 +907,7 @@ const Dashboard: React.FC = () => {
                     Today's Schedule
                   </Typography>
                   <Typography variant="body1" sx={{ 
-                    color: '#64748b',
+                    color: textSecondary,
                     fontWeight: 500
                   }}>
                     Manage your appointments and calendar view
@@ -909,20 +951,20 @@ const Dashboard: React.FC = () => {
                       background: 'rgba(255,255,255,0.9)',
                       backdropFilter: 'blur(10px)',
                       '& .MuiOutlinedInput-notchedOutline': {
-                        borderColor: 'rgba(0,48,135,0.2)'
+                        borderColor: alpha(primaryDark, 0.2)
                       }
                     }}
                   >
                     <MenuItem value="all">
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <DashboardIcon sx={{ fontSize: 18, color: '#10b981' }} />
+                        <DashboardIcon sx={{ fontSize: 18, color: successMain }} />
                         All Calendars
                       </Box>
                     </MenuItem>
                     {calendars.map(calendar => (
                       <MenuItem key={calendar.id} value={calendar.id}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <FilterList sx={{ fontSize: 18, color: '#3b82f6' }} />
+                          <FilterList sx={{ fontSize: 18, color: primaryMain }} />
                         {calendar.name}
                         </Box>
                       </MenuItem>
@@ -940,15 +982,15 @@ const Dashboard: React.FC = () => {
                       px: 3,
                       py: 1.5,
                       fontWeight: 600,
-                      borderColor: 'rgba(0,48,135,0.3)',
-                      color: '#003087',
+                      borderColor: alpha(primaryDark, 0.3),
+                      color: primaryMain,
                       background: 'rgba(255,255,255,0.9)',
                       backdropFilter: 'blur(10px)',
                       '&:hover': {
-                        borderColor: 'rgba(0,48,135,0.4)',
-                        background: 'rgba(0,48,135,0.05)',
+                        borderColor: alpha(primaryDark, 0.4),
+                        background: alpha(primaryMain, 0.08),
                         transform: 'translateY(-1px)',
-                        boxShadow: '0 4px 12px rgba(0,48,135,0.15)'
+                        boxShadow: `0 4px 12px ${alpha(primaryDark, 0.15)}`
                       },
                       transition: 'all 0.3s ease'
                     }}

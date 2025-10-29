@@ -3,7 +3,7 @@ import axios from 'axios';
 // Constants from environment variables using Vite's import.meta.env
 const CLIENT_ID = import.meta.env.VITE_GHL_CLIENT_ID || 'default_client_id_if_not_set';
 const CLIENT_SECRET = import.meta.env.VITE_GHL_CLIENT_SECRET || 'default_client_secret_if_not_set';
-const REDIRECT_URI = import.meta.env.VITE_APP_REDIRECT_URI || 'https://champs-staff-7f975b098be9.herokuapp.com/callback';
+const REDIRECT_URI = import.meta.env.VITE_APP_REDIRECT_URI || 'https://strategix-pets-staff-portal-templat.vercel.app/callback';
 
 // Full scope list (as provided) so we won't need to revisit when features expand
 const REQUIRED_SCOPES = [
@@ -46,7 +46,7 @@ const REQUIRED_SCOPES = [
   'links.readonly',
   'lc-email.readonly',
   'links.write',
-  'locations.readonly',
+  // 'locations.readonly', // Removed: not enabled in current GHL app
   'locations/customValues.readonly',
   'locations/customValues.write',
   'locations/customFields.readonly',
@@ -55,7 +55,7 @@ const REQUIRED_SCOPES = [
   'locations/tasks.write',
   'locations/tags.readonly',
   'locations/tags.write',
-  'locations/templates.readonly',
+  // 'locations/templates.readonly', // Removed: not enabled in current GHL app
   'medias.readonly',
   'medias.write',
   'funnels/redirect.readonly',
@@ -93,7 +93,7 @@ const REQUIRED_SCOPES = [
   'store/setting.readonly',
   'store/setting.write',
   'surveys.readonly',
-  'users.readonly',
+  // 'users.readonly', // Removed: not enabled in current GHL app
   'workflows.readonly',
   'emails/builder.write',
   'emails/builder.readonly',
@@ -111,6 +111,12 @@ const REQUIRED_SCOPES = [
   'businesses.write'
 ].join(' ');
 
+// Optional: allow overriding scopes via environment for different tenants/environments
+const ENV_SCOPES = import.meta.env.VITE_GHL_SCOPES as string | undefined;
+const EFFECTIVE_SCOPES = (ENV_SCOPES && ENV_SCOPES.trim().length > 0)
+  ? ENV_SCOPES.trim()
+  : REQUIRED_SCOPES;
+
 // GoHighLevel OAuth endpoints
 const AUTH_URL = 'https://marketplace.gohighlevel.com/oauth/chooselocation';
 const TOKEN_URL = 'https://services.leadconnectorhq.com/oauth/token';
@@ -126,7 +132,7 @@ export const getAuthorizationUrl = (): string => {
     response_type: 'code',
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT_URI,
-    scope: REQUIRED_SCOPES
+    scope: EFFECTIVE_SCOPES
   });
 
   return `${AUTH_URL}?${params.toString()}`;

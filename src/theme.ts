@@ -1,19 +1,32 @@
 import { alpha, createTheme } from '@mui/material/styles';
+import { clientConfig } from '@/config/clientConfig';
+
+declare module '@mui/material/styles' {
+  interface Theme {
+    customGradients: Record<string, string>;
+  }
+  interface ThemeOptions {
+    customGradients?: Record<string, string>;
+  }
+}
+
+const { colors } = clientConfig;
 
 export const theme = createTheme({
+  customGradients: colors.gradients,
   palette: {
     mode: 'light',
     primary: {
-      main: '#003087',
-      light: '#004ca3',
-      dark: '#002766',
-      contrastText: '#ffffff'
+      main: colors.primary.main,
+      light: colors.primary.light,
+      dark: colors.primary.dark,
+      contrastText: colors.primary.contrastText
     },
     secondary: {
-      main: '#f50057',
-      light: '#ff5983',
-      dark: '#c51162',
-      contrastText: '#ffffff'
+      main: colors.secondary.main,
+      light: colors.secondary.light,
+      dark: colors.secondary.dark,
+      contrastText: colors.secondary.contrastText
     },
     error: {
       main: '#d32f2f',
@@ -40,7 +53,7 @@ export const theme = createTheme({
       contrastText: '#ffffff'
     },
     background: {
-      default: '#fafafa',
+      default: '#f5f5f5',
       paper: '#ffffff'
     },
     text: {

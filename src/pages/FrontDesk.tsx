@@ -17,6 +17,7 @@ import {
   ToggleButtonGroup,
   Typography
 } from '@mui/material';
+import { alpha, darken, useTheme } from '@mui/material/styles';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
@@ -165,6 +166,7 @@ const resolveStatusFromNotes = (
 const statusRank = (status: AppointmentStatus) => statusOrder.indexOf(status);
 
 const FrontDeskPage: React.FC = () => {
+  const theme = useTheme();
   const navigate = useNavigate();
   const { role, locationId } = useStaffAuth();
   const [appointments, setAppointments] = useState<FrontDeskAppointment[]>([]);
@@ -184,6 +186,14 @@ const FrontDeskPage: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   const [activeSection, setActiveSection] = useState<'boarding' | 'queue'>('queue');
+
+  const primaryMain = theme.palette.primary.main;
+  const primaryDark = theme.palette.primary.dark ?? darken(primaryMain, 0.25);
+  const heroGradient =
+    theme.customGradients?.frontDeskHero || `linear-gradient(135deg, ${primaryMain} 0%, ${primaryDark} 100%)`;
+  const heroShadow = `0 16px 40px ${alpha(theme.palette.common.black, 0.35)}`;
+  const whiteOverlay = (opacity: number) => alpha(theme.palette.common.white, opacity);
+  const cardShadow = `0 12px 32px ${alpha(theme.palette.common.black, 0.12)}`;
 
   useEffect(() => {
     if (role && role !== 'frontdesk') {
@@ -612,7 +622,7 @@ const FrontDeskPage: React.FC = () => {
                         sx={{
                           borderRadius: 4,
                           border: (theme) => `1px solid ${theme.palette.divider}`,
-                          boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)'
+                          boxShadow: cardShadow
                         }}
                       >
                         <CardContent sx={{ p: { xs: 3, md: 4 } }}>
@@ -793,16 +803,16 @@ const FrontDeskPage: React.FC = () => {
   );
 
   return (
-    <Box sx={{ bgcolor: (theme) => theme.palette.grey[50], minHeight: '100vh' }}>
+    <Box sx={{ bgcolor: (muiTheme) => muiTheme.palette.grey[50], minHeight: '100vh' }}>
       <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
         <Stack spacing={4}>
           <Box
             sx={{
               p: { xs: 3, md: 4 },
               borderRadius: 4,
-              background: 'linear-gradient(135deg, #2563eb 0%, #4338ca 100%)',
-              color: 'common.white',
-              boxShadow: '0 16px 40px rgba(15, 23, 42, 0.35)'
+              background: heroGradient,
+              color: theme.palette.common.white,
+              boxShadow: heroShadow
             }}
           >
             <Stack
@@ -829,9 +839,9 @@ const FrontDeskPage: React.FC = () => {
                   icon={<PetsIcon sx={{ color: 'inherit !important' }} />}
                   label={`${appointmentStats.total} appointments`}
                   sx={{
-                    bgcolor: 'rgba(255,255,255,0.16)',
-                    color: 'inherit',
-                    borderColor: 'rgba(255,255,255,0.25)',
+                    bgcolor: whiteOverlay(0.16),
+                    color: theme.palette.common.white,
+                    borderColor: whiteOverlay(0.25),
                     fontWeight: 600
                   }}
                 />
@@ -842,9 +852,9 @@ const FrontDeskPage: React.FC = () => {
                     icon={<ScheduleIcon sx={{ color: 'inherit !important' }} />}
                     label={`Updated ${lastUpdatedLabel}`}
                     sx={{
-                      bgcolor: 'rgba(255,255,255,0.12)',
-                      color: 'inherit',
-                      borderColor: 'rgba(255,255,255,0.25)',
+                      bgcolor: whiteOverlay(0.12),
+                      color: theme.palette.common.white,
+                      borderColor: whiteOverlay(0.25),
                       fontWeight: 600
                     }}
                   />
@@ -854,11 +864,11 @@ const FrontDeskPage: React.FC = () => {
                   onClick={loadAppointments}
                   startIcon={<RefreshIcon />}
                   sx={{
-                    bgcolor: 'rgba(255,255,255,0.22)',
-                    color: 'inherit',
+                    bgcolor: whiteOverlay(0.22),
+                    color: theme.palette.common.white,
                     fontWeight: 600,
                     '&:hover': {
-                      bgcolor: 'rgba(255,255,255,0.3)'
+                      bgcolor: whiteOverlay(0.3)
                     }
                   }}
                 >
@@ -886,8 +896,8 @@ const FrontDeskPage: React.FC = () => {
                     flex: { xs: '1 1 100%', sm: '1 1 calc(50% - 8px)', md: '1 1 0' },
                     minWidth: 150,
                     borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    bgcolor: 'rgba(255,255,255,0.14)',
+                    border: `1px solid ${whiteOverlay(0.25)}`,
+                    bgcolor: whiteOverlay(0.14),
                     px: 3,
                     py: 2.5
                   }}

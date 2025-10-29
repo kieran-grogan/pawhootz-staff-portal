@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Dialog, 
-  DialogTitle, 
-  DialogContent, 
-  DialogActions, 
-  Button, 
-  Typography, 
-  Box, 
-  CircularProgress, 
-  Divider, 
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Button,
+  Typography,
+  Box,
+  CircularProgress,
+  Divider,
   Paper,
   IconButton
 } from '@mui/material';
+import { useTheme, alpha, darken } from '@mui/material/styles';
 import { getContactNotes } from '@/services/staff-api.service';
 import { format } from 'date-fns';
 import AddIcon from '@mui/icons-material/Add';
@@ -39,6 +40,7 @@ const NotesModal: React.FC<NotesModalProps> = ({
   contactId,
   contactName
 }) => {
+  const theme = useTheme();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,17 +122,27 @@ const NotesModal: React.FC<NotesModalProps> = ({
           display: 'flex', 
           justifyContent: 'space-between', 
           alignItems: 'center',
-          bgcolor: '#003087',
-          color: 'white'
+          background: theme.customGradients.primary || theme.palette.primary.main,
+          color: theme.palette.primary.contrastText
         }}>
           <Typography variant="h6">
             {contactName ? `Notes for ${contactName}` : 'Contact Notes'}
           </Typography>
           <Box>
-            <IconButton onClick={() => fetchNotes()} disabled={loading} title="Refresh notes" sx={{ color: 'white' }}>
+            <IconButton
+              onClick={() => fetchNotes()}
+              disabled={loading}
+              title="Refresh notes"
+              sx={{ color: theme.palette.primary.contrastText }}
+            >
               <RefreshIcon />
             </IconButton>
-            <IconButton onClick={handleAddNote} disabled={!contactId} title="Add note" sx={{ color: 'white' }}>
+            <IconButton
+              onClick={handleAddNote}
+              disabled={!contactId}
+              title="Add note"
+              sx={{ color: theme.palette.primary.contrastText }}
+            >
               <AddIcon />
             </IconButton>
           </Box>
@@ -158,8 +170,8 @@ const NotesModal: React.FC<NotesModalProps> = ({
                   sx={{ 
                     mb: 2, 
                     p: 2,
-                    backgroundColor: 'white',
-                    borderLeft: '4px solid #003087'
+                    backgroundColor: theme.palette.background.paper,
+                    borderLeft: `4px solid ${theme.palette.primary.main}`
                   }}
                 >
                   <Typography variant="body1" sx={{ mb: 1 }}>
@@ -176,7 +188,18 @@ const NotesModal: React.FC<NotesModalProps> = ({
         </DialogContent>
         
         <DialogActions>
-          <Button onClick={onClose} variant="contained" sx={{ bgcolor: '#003087', '&:hover': { bgcolor: '#002266' } }}>
+          <Button
+            onClick={onClose}
+            variant="contained"
+            sx={{
+              background: theme.customGradients.primary || theme.palette.primary.main,
+              '&:hover': {
+                background: theme.customGradients.primary
+                  ? theme.customGradients.primary
+                  : darken(theme.palette.primary.main, 0.15)
+              }
+            }}
+          >
             Close
           </Button>
         </DialogActions>

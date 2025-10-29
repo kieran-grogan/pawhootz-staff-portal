@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { 
-  Box, 
-  Container, 
-  AppBar, 
-  Toolbar, 
-  Typography, 
-  Button, 
-  Drawer, 
-  List, 
+import {
+  Box,
+  Container,
+  AppBar,
+  Toolbar,
+  Typography,
+  Button,
+  Drawer,
+  List,
   ListItem,
   ListItemIcon,
   ListItemText,
@@ -21,6 +21,7 @@ import {
   Slide,
   Paper
 } from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useStaffAuth } from '@/contexts/StaffAuthContext';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
@@ -30,6 +31,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import NotificationsIcon from '@mui/icons-material/Notifications';
+import { clientConfig } from '@/config/clientConfig';
 
 const DRAWER_WIDTH = 280;
 
@@ -42,8 +44,23 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
   const location = useLocation();
   const { isLoggedIn, logout } = useStaffAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const isMobile = useMediaQuery((theme: Theme) => theme.breakpoints.down('lg'));
-  const isTablet = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'));
+  const isMobile = useMediaQuery((muiTheme: Theme) => muiTheme.breakpoints.down('lg'));
+  const isTablet = useMediaQuery((muiTheme: Theme) => muiTheme.breakpoints.down('md'));
+  const theme = useTheme();
+  const whiteOverlay = (opacity: number) => alpha(theme.palette.common.white, opacity);
+  const blackOverlay = (opacity: number) => alpha(theme.palette.common.black, opacity);
+  const drawerGradient =
+    theme.customGradients.drawer ||
+    `linear-gradient(145deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`;
+  const surfaceGradient =
+    theme.customGradients.surface ||
+    `linear-gradient(135deg, ${whiteOverlay(0.95)} 0%, ${whiteOverlay(0.75)} 100%)`;
+  const activeNavBackground = `linear-gradient(135deg, ${whiteOverlay(0.2)} 0%, ${whiteOverlay(0.1)} 100%)`;
+  const hoverNavBackground = `linear-gradient(135deg, ${whiteOverlay(0.15)} 0%, ${whiteOverlay(0.08)} 100%)`;
+  const { logo, companyName, shortName, tagline, appName } = clientConfig;
+  const logoSrc = logo.light || logo.dark || '';
+  const brandShortName = (shortName || companyName).toUpperCase();
+  const brandTagline = tagline || companyName;
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -74,58 +91,63 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
   ];
 
   const drawerContent = (
-    <Box sx={{ 
-      height: '100%', 
-      background: 'linear-gradient(145deg, #001a4d 0%, #003087 50%, #004ca3 100%)',
-      position: 'relative',
-      overflow: 'hidden',
-      '&::before': {
-        content: '""',
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23ffffff" fill-opacity="0.03"%3E%3Ccircle cx="30" cy="30" r="1"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")',
-        opacity: 0.5
-      }
-    }}>
-      {/* Header */}
-      <Box sx={{ 
-        p: { xs: 2, sm: 3 }, 
-        background: 'rgba(255,255,255,0.1)',
-        backdropFilter: 'blur(10px)',
-        borderBottom: '1px solid rgba(255,255,255,0.1)',
+    <Box
+      sx={{
+        height: '100%',
+        background: drawerGradient,
         position: 'relative',
-        zIndex: 1
-      }}>
+        overflow: 'hidden',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background:
+            'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23ffffff" fill-opacity="0.03"%3E%3Ccircle cx="30" cy="30" r="1"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")',
+          opacity: 0.5
+        }
+      }}
+    >
+      {/* Header */}
+      <Box
+        sx={{
+          p: { xs: 2, sm: 3 },
+          background: whiteOverlay(0.1),
+          backdropFilter: 'blur(10px)',
+          borderBottom: `1px solid ${whiteOverlay(0.1)}`,
+          position: 'relative',
+          zIndex: 1
+        }}
+      >
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Avatar
-              src="https://storage.googleapis.com/msgsndr/mGAU84INytusQO0Fo5P9/media/67dd91d1e4e645daae873fe7.png"
-              alt="Champion Dog Products"
-              sx={{ 
-                width: { xs: 36, sm: 44 }, 
+              src={logoSrc || undefined}
+              alt={logo.altText || companyName}
+              sx={{
+                width: { xs: 36, sm: 44 },
                 height: { xs: 36, sm: 44 },
                 borderRadius: 2,
-                boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
+                boxShadow: `0 4px 12px ${blackOverlay(0.2)}`
               }}
             />
             <Box sx={{ ml: 1.5, display: { xs: 'none', sm: 'block' } }}>
               <Typography variant="subtitle2" sx={{ 
-                color: 'white', 
+                color: theme.palette.common.white, 
                 fontWeight: 700,
                 fontSize: '0.85rem',
                 letterSpacing: '0.5px'
               }}>
-                CHAMPION
+                {brandShortName}
               </Typography>
               <Typography variant="caption" sx={{ 
-                color: 'rgba(255,255,255,0.8)',
+                color: whiteOverlay(0.8),
                 fontSize: '0.7rem',
                 fontWeight: 500
               }}>
-                Dog Products
+                {brandTagline}
               </Typography>
             </Box>
           </Box>
@@ -133,8 +155,8 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
             <IconButton 
               onClick={handleDrawerToggle}
               sx={{ 
-                color: 'white',
-                '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' }
+                color: theme.palette.common.white,
+                '&:hover': { bgcolor: whiteOverlay(0.1) }
               }}
             >
               <CloseIcon />
@@ -148,21 +170,21 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
           alignItems: 'center', 
           gap: 1.5,
           p: 2,
-          background: 'rgba(255,255,255,0.08)',
+          background: whiteOverlay(0.08),
           borderRadius: 3,
-          border: '1px solid rgba(255,255,255,0.1)'
+          border: `1px solid ${whiteOverlay(0.1)}`
         }}>
           <Avatar sx={{ 
             width: 40, 
             height: 40,
-            bgcolor: 'rgba(255,255,255,0.2)',
-            color: 'white'
+            bgcolor: whiteOverlay(0.2),
+            color: theme.palette.common.white
           }}>
             <AccountCircleIcon />
           </Avatar>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="body2" sx={{ 
-              color: 'white', 
+              color: theme.palette.common.white, 
               fontWeight: 600,
               fontSize: '0.9rem'
             }}>
@@ -172,12 +194,12 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
               label="Admin Access" 
               size="small" 
               sx={{ 
-                bgcolor: 'rgba(76, 175, 80, 0.2)',
-                color: '#4CAF50',
+                bgcolor: alpha(theme.palette.success.main, 0.2),
+                color: theme.palette.success.main,
                 fontSize: '0.7rem',
                 height: 20,
                 mt: 0.5,
-                border: '1px solid rgba(76, 175, 80, 0.3)'
+                border: `1px solid ${alpha(theme.palette.success.main, 0.3)}`
               }} 
             />
           </Box>
@@ -187,7 +209,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
       {/* Navigation */}
       <Box sx={{ px: 2, py: 1, position: 'relative', zIndex: 1 }}>
         <Typography variant="overline" sx={{ 
-          color: 'rgba(255,255,255,0.6)',
+          color: whiteOverlay(0.6),
           fontSize: '0.7rem',
           fontWeight: 700,
           letterSpacing: '1px',
@@ -211,28 +233,26 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                   mx: 1,
                   px: 2,
                   py: 1.5,
-                  background: isActive(item.path) 
-                    ? 'linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 100%)'
-                    : 'transparent',
-                  border: isActive(item.path) 
-                    ? '1px solid rgba(255,255,255,0.2)' 
+                  background: isActive(item.path) ? activeNavBackground : 'transparent',
+                  border: isActive(item.path)
+                    ? `1px solid ${whiteOverlay(0.2)}`
                     : '1px solid transparent',
-                  boxShadow: isActive(item.path) 
-                    ? '0 8px 32px rgba(0,0,0,0.2)' 
+                  boxShadow: isActive(item.path)
+                    ? `0 8px 32px ${blackOverlay(0.2)}`
                     : 'none',
                   transform: isActive(item.path) ? 'translateY(-1px)' : 'none',
                   transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                   '&:hover': { 
-                    background: 'linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.08) 100%)',
+                    background: hoverNavBackground,
                     transform: 'translateY(-2px)',
-                    boxShadow: '0 12px 48px rgba(0,0,0,0.3)',
-                    border: '1px solid rgba(255,255,255,0.15)'
+                    boxShadow: `0 12px 48px ${blackOverlay(0.3)}`,
+                    border: `1px solid ${whiteOverlay(0.15)}`
                   }
                 }}
               >
                 <ListItemIcon sx={{ minWidth: 48 }}>
                   <item.icon sx={{ 
-                    color: isActive(item.path) ? 'white' : 'rgba(255,255,255,0.8)',
+                    color: isActive(item.path) ? theme.palette.common.white : whiteOverlay(0.8),
                     fontSize: 24,
                     transition: 'all 0.3s ease'
                   }} />
@@ -243,21 +263,21 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                   primaryTypographyProps={{ 
                     fontSize: '0.95rem',
                     fontWeight: isActive(item.path) ? 600 : 500,
-                    color: isActive(item.path) ? 'white' : 'rgba(255,255,255,0.9)'
+                    color: isActive(item.path) ? theme.palette.common.white : whiteOverlay(0.9)
                   }}
                   secondaryTypographyProps={{
                     fontSize: '0.75rem',
-                    color: isActive(item.path) ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.6)'
+                    color: isActive(item.path) ? whiteOverlay(0.8) : whiteOverlay(0.6)
                   }}
                 />
                 {isActive(item.path) && (
                   <Box sx={{ 
                     width: 4, 
                     height: 24, 
-                    bgcolor: 'white',
+                    bgcolor: theme.palette.common.white,
                     borderRadius: 2,
                     ml: 1,
-                    boxShadow: '0 0 8px rgba(255,255,255,0.5)'
+                    boxShadow: `0 0 8px ${whiteOverlay(0.5)}`
                   }} />
                 )}
               </ListItem>
@@ -273,7 +293,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
         left: 0, 
         right: 0, 
         p: 2,
-        background: 'linear-gradient(to top, rgba(0,0,0,0.2) 0%, transparent 100%)',
+        background: `linear-gradient(to top, ${blackOverlay(0.2)} 0%, transparent 100%)`,
         zIndex: 1
       }}>
         <Button
@@ -283,25 +303,25 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
             handleLogout();
             if (isMobile) handleDrawerToggle();
           }}
-          startIcon={<LogoutIcon />}
-          sx={{ 
-            color: 'white',
-            borderColor: 'rgba(255,255,255,0.3)',
-            borderRadius: 3,
-            py: 1.5,
-            fontWeight: 600,
-            fontSize: '0.9rem',
-            background: 'rgba(255,255,255,0.05)',
-            backdropFilter: 'blur(10px)',
-            transition: 'all 0.3s ease',
-            '&:hover': { 
-              borderColor: 'rgba(255,255,255,0.5)',
-              background: 'rgba(255,255,255,0.1)',
-              transform: 'translateY(-1px)',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.2)'
-            }
-          }}
-        >
+        startIcon={<LogoutIcon />}
+        sx={{ 
+          color: theme.palette.common.white,
+          borderColor: whiteOverlay(0.3),
+          borderRadius: 3,
+          py: 1.5,
+          fontWeight: 600,
+          fontSize: '0.9rem',
+          background: whiteOverlay(0.05),
+          backdropFilter: 'blur(10px)',
+          transition: 'all 0.3s ease',
+          '&:hover': { 
+            borderColor: whiteOverlay(0.5),
+            background: whiteOverlay(0.1),
+            transform: 'translateY(-1px)',
+            boxShadow: `0 8px 24px ${blackOverlay(0.2)}`
+          }
+        }}
+      >
           Sign Out
         </Button>
       </Box>
@@ -312,7 +332,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
     <Box sx={{ 
       display: 'flex', 
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)'
+      background: surfaceGradient
     }}>
       {/* Mobile drawer */}
       <Drawer
@@ -326,7 +346,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
             width: DRAWER_WIDTH,
             boxSizing: 'border-box',
             border: 'none',
-            boxShadow: '24px 0 48px rgba(0,0,0,0.2)'
+            boxShadow: `24px 0 48px ${blackOverlay(0.2)}`
           },
         }}
       >
@@ -344,7 +364,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
             width: DRAWER_WIDTH,
             boxSizing: 'border-box',
             border: 'none',
-            boxShadow: '12px 0 48px rgba(0,0,0,0.1)'
+            boxShadow: `12px 0 48px ${blackOverlay(0.1)}`
           },
         }}
       >
@@ -352,10 +372,10 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
       </Drawer>
 
       {/* Main content */}
-      <Box 
-        component="main" 
-        sx={{ 
-          flexGrow: 1, 
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
           minHeight: '100vh',
           width: { xs: '100%', lg: `calc(100% - ${DRAWER_WIDTH}px)` },
           position: 'relative'
@@ -366,10 +386,10 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
             position="sticky" 
             elevation={0}
             sx={{ 
-              background: 'rgba(255, 255, 255, 0.9)',
+              background: whiteOverlay(0.9),
               backdropFilter: 'blur(20px)',
-              color: '#1e293b',
-              borderBottom: '1px solid rgba(0,0,0,0.05)',
+              color: theme.palette.text.primary,
+              borderBottom: `1px solid ${alpha(theme.palette.common.black, 0.05)}`,
               zIndex: 1200
             }}
           >
@@ -385,9 +405,9 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                 sx={{ 
                   mr: 2, 
                   display: { lg: 'none' },
-                  background: 'rgba(0,48,135,0.1)',
+                  background: alpha(theme.palette.primary.main, 0.1),
                   '&:hover': { 
-                    background: 'rgba(0,48,135,0.2)',
+                    background: alpha(theme.palette.primary.main, 0.2),
                     transform: 'scale(1.05)'
                   },
                   transition: 'all 0.2s ease'
@@ -403,13 +423,13 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                   flexGrow: 1, 
                   fontWeight: 700,
                   fontSize: { xs: '1.1rem', sm: '1.3rem' },
-                  background: 'linear-gradient(135deg, #003087 0%, #0066cc 100%)',
+                  background: theme.customGradients.primary || theme.palette.primary.main,
                   backgroundClip: 'text',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent'
                 }}
               >
-                Champion Staff Portal
+                {appName}
               </Typography>
 
               {/* Desktop Actions */}
@@ -421,10 +441,10 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                 <IconButton
                   size="large"
                   sx={{ 
-                    color: '#64748b',
+                    color: theme.palette.text.secondary,
                     '&:hover': { 
-                      bgcolor: 'rgba(0,48,135,0.1)',
-                      color: '#003087'
+                      bgcolor: alpha(theme.palette.primary.main, 0.1),
+                      color: theme.palette.primary.main
                     }
                   }}
                 >
@@ -441,15 +461,15 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
                     px: 3,
                     py: 1,
                     fontWeight: 600,
-                    color: '#64748b',
-                    border: '1px solid rgba(0,0,0,0.1)',
-                    background: 'rgba(255,255,255,0.8)',
+                    color: theme.palette.text.secondary,
+                    border: `1px solid ${alpha(theme.palette.text.primary, 0.1)}`,
+                    background: whiteOverlay(0.8),
                     '&:hover': {
-                      background: 'rgba(239,68,68,0.1)',
-                      color: '#ef4444',
-                      borderColor: 'rgba(239,68,68,0.2)',
+                      background: alpha(theme.palette.error.main, 0.1),
+                      color: theme.palette.error.main,
+                      borderColor: alpha(theme.palette.error.main, 0.2),
                       transform: 'translateY(-1px)',
-                      boxShadow: '0 4px 12px rgba(239,68,68,0.15)'
+                      boxShadow: `0 4px 12px ${alpha(theme.palette.error.main, 0.15)}`
                     },
                     transition: 'all 0.3s ease'
                   }}
@@ -474,10 +494,10 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
             <Paper 
               elevation={0}
               sx={{ 
-                background: 'rgba(255,255,255,0.7)',
+                background: whiteOverlay(0.7),
                 backdropFilter: 'blur(20px)',
                 borderRadius: { xs: 3, sm: 4 },
-                border: '1px solid rgba(255,255,255,0.2)',
+                border: `1px solid ${whiteOverlay(0.2)}`,
                 minHeight: { xs: 'calc(100vh - 160px)', sm: 'calc(100vh - 200px)' },
                 overflow: 'hidden',
                 position: 'relative'

@@ -22,28 +22,31 @@ import GroomerIcon from '@mui/icons-material/ContentCut';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { StaffRole, useStaffAuth } from '@/contexts/StaffAuthContext';
+import { clientConfig, type RoleCopy } from '@/config/clientConfig';
 
 const roleRouteMap: Record<StaffRole, string> = {
   frontdesk: '/frontdesk',
   groomer: '/dashboard'
 };
 
-const roleCopy: Record<StaffRole, { title: string; subtitle: string; description: string }> = {
-  frontdesk: {
-    title: 'Front Desk',
-    subtitle: 'Run arrivals, check-ins, and client updates from one command screen.',
-    description: 'Live appointments • Notes & follow-ups • Built for tablets'
-  },
-  groomer: {
-    title: 'Groomer',
-    subtitle: 'Stay on top of today’s queue, pet profiles, and grooming progress.',
-    description: 'Service statuses • Pet details • Back-of-house friendly'
-  }
-};
-
 const iconByRole: Record<StaffRole, React.ReactNode> = {
   frontdesk: <FrontDeskIcon fontSize="large" color="primary" />,
   groomer: <GroomerIcon fontSize="large" color="primary" />
+};
+
+const defaultRoleCopy: Record<StaffRole, RoleCopy> = {
+  frontdesk: {
+    title: 'Front Desk',
+    subtitle: 'Run arrivals, check-ins, and client updates from one command screen.',
+    description: 'Live appointments | Notes & follow-ups | Optimized for tablets',
+    segmentLabel: 'Client Operations'
+  },
+  groomer: {
+    title: 'Grooming',
+    subtitle: 'Stay on top of today\'s queue, pet profiles, and grooming progress.',
+    description: 'Service statuses | Pet details | Back-of-house friendly',
+    segmentLabel: 'Service Operations'
+  }
 };
 
 const STORAGE_KEY = 'staff_role';
@@ -52,6 +55,7 @@ const RoleChooser: React.FC = () => {
   const navigate = useNavigate();
   const { role, setRole } = useStaffAuth();
   const theme = useTheme();
+  const roleCopy = clientConfig.copy.roleCards as Partial<Record<StaffRole, RoleCopy>>;
   const [selectedRole, setSelectedRole] = useState<StaffRole | null>(role ?? null);
   const [rememberChoice, setRememberChoice] = useState<boolean>(() => {
     if (typeof window === 'undefined') {
@@ -73,7 +77,10 @@ const RoleChooser: React.FC = () => {
   }, [navigate, role]);
 
   const backgroundGradient = useMemo(
-    () => `linear-gradient(165deg, ${theme.palette.grey?.[100] || '#f5f5f5'} 0%, ${theme.palette.background?.default || '#fafafa'} 55%, #ffffff 100%)`,
+    () =>
+      `linear-gradient(165deg, ${theme.palette.grey?.[100] || '#f5f5f5'} 0%, ${
+        theme.palette.background?.default || '#fafafa'
+      } 55%, #ffffff 100%)`,
     [theme]
   );
 
@@ -93,7 +100,7 @@ const RoleChooser: React.FC = () => {
   const cards = useMemo(
     () =>
       (['frontdesk', 'groomer'] as StaffRole[]).map((option, index) => {
-        const copy = roleCopy[option];
+        const copy = roleCopy[option] ?? defaultRoleCopy[option];
         const isSelected = selectedRole === option;
 
         return (
@@ -105,10 +112,11 @@ const RoleChooser: React.FC = () => {
                 position: 'relative',
                 borderRadius: 3,
                 overflow: 'hidden',
-                border: (theme) => `2px solid ${isSelected ? theme.palette.primary.main : theme.palette.divider}`,
-                transition: (theme) =>
-                  theme.transitions.create(['box-shadow', 'transform', 'border-color'], {
-                    duration: theme.transitions.duration.shorter
+                border: (muiTheme) =>
+                  `2px solid ${isSelected ? muiTheme.palette.primary.main : muiTheme.palette.divider}`,
+                transition: (muiTheme) =>
+                  muiTheme.transitions.create(['box-shadow', 'transform', 'border-color'], {
+                    duration: muiTheme.transitions.duration.shorter
                   }),
                 transform: isSelected ? 'translateY(-4px)' : 'none'
               }}
@@ -120,23 +128,25 @@ const RoleChooser: React.FC = () => {
                       <Stack direction="row" spacing={2} alignItems="center">
                         <Box
                           sx={{
-                            bgcolor: (theme) => theme.palette.primary?.light || '#004ca3',
-                            color: (theme) => theme.palette.primary?.contrastText || '#ffffff',
+                            bgcolor: (muiTheme) => muiTheme.palette.primary.light,
+                            color: (muiTheme) => muiTheme.palette.primary.contrastText,
                             width: 52,
                             height: 52,
                             borderRadius: 2,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            boxShadow: (theme) => theme.shadows?.[2] || '0px 3px 1px -2px rgba(0,0,0,0.2)'
+                            boxShadow: (muiTheme) => muiTheme.shadows[2]
                           }}
                         >
                           {iconByRole[option]}
                         </Box>
                         <Box>
-                          <Typography variant="overline" color="primary" sx={{ letterSpacing: '0.12em' }}>
-                            {option === 'frontdesk' ? 'Client Ops' : 'Grooming Ops'}
-                          </Typography>
+                          {copy.segmentLabel && (
+                            <Typography variant="overline" color="primary" sx={{ letterSpacing: '0.12em' }}>
+                              {copy.segmentLabel}
+                            </Typography>
+                          )}
                           <Typography variant="h5" sx={{ fontWeight: 700 }}>
                             {copy.title}
                           </Typography>
@@ -165,7 +175,7 @@ const RoleChooser: React.FC = () => {
           </Grow>
         );
       }),
-    [handleSelect, hydrated, selectedRole]
+    [handleSelect, hydrated, roleCopy, selectedRole]
   );
 
   return (
@@ -192,13 +202,13 @@ const RoleChooser: React.FC = () => {
               <Stack spacing={4}>
                 <Stack spacing={1}>
                   <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: '0.2em' }}>
-                    Staff Portal
+                    {clientConfig.appName}
                   </Typography>
                   <Typography variant="h4" sx={{ fontWeight: 800 }}>
                     Choose your station
                   </Typography>
                   <Typography variant="body1" color="text.secondary">
-                    Pick the workspace that matches what you’re doing right now.
+                    Pick the workspace that matches what you're doing right now.
                   </Typography>
                 </Stack>
 

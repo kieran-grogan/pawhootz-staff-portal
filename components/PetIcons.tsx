@@ -1,5 +1,7 @@
 import React from 'react';
-import { Box, Chip, Tooltip, Stack } from '@mui/material';
+import { Box, Chip, Tooltip, Stack, useTheme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+
 import {
   Schedule,
   FitnessCenter,
@@ -39,285 +41,244 @@ export const PET_ICON_MAPPING = {
   // Time-based icons
   'two_hour_dog': { 
     icon: Schedule, 
-    color: '#2196f3', 
-    bgColor: 'rgba(33, 150, 243, 0.1)',
+    tone: 'info',
     label: 'Two Hour Dog' 
   },
   'one_hour_dog': { 
     icon: AccessTime, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'One Hour Dog' 
   },
   'three_hour_dog': { 
     icon: ThreeHour, 
-    color: '#9c27b0', 
-    bgColor: 'rgba(156, 39, 176, 0.1)',
+    tone: 'secondary',
     label: 'Three Hour Dog' 
   },
   'four_hour_dog': { 
     icon: Schedule, 
-    color: '#ff6f00', 
-    bgColor: 'rgba(255, 111, 0, 0.1)',
+    tone: 'warning',
     label: 'Four Hour Dog' 
   },
 
   // Behavioral icons
   'fighter': { 
     icon: FitnessCenter, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Fighter' 
   },
   'small_dog_play_group': { 
     icon: Groups, 
-    color: '#795548', 
-    bgColor: 'rgba(121, 85, 72, 0.1)',
+    tone: 'neutral',
     label: 'Small Dog Play Group' 
   },
   'large_dog_playgroup': { 
     icon: Pets, 
-    color: '#4caf50', 
-    bgColor: 'rgba(76, 175, 80, 0.1)',
+    tone: 'success',
     label: 'Large Dog Playgroup' 
   },
   'humper_status': { 
     icon: Psychology, 
-    color: '#4caf50', 
-    bgColor: 'rgba(76, 175, 80, 0.1)',
+    tone: 'success',
     label: 'Humper Status' 
   },
 
   // Training and Services
   'first_time_grooming': { 
     icon: School, 
-    color: '#ff9800', 
-    bgColor: 'rgba(255, 152, 0, 0.1)',
+    tone: 'warning',
     label: 'First Time Grooming' 
   },
   'training_client': { 
     icon: DirectionsRun, 
-    color: '#2196f3', 
-    bgColor: 'rgba(33, 150, 243, 0.1)',
+    tone: 'info',
     label: 'Training Client' 
   },
   'board_and_train': { 
     icon: HomeWork, 
-    color: '#2196f3', 
-    bgColor: 'rgba(33, 150, 243, 0.1)',
+    tone: 'info',
     label: 'Board and Train' 
   },
   'yellow_training': { 
     icon: School, 
-    color: '#ffeb3b', 
-    bgColor: 'rgba(255, 235, 59, 0.1)',
+    tone: 'warning',
     label: 'Yellow Training' 
   },
 
   // Special Care
   'needs_to_be_muzzled': { 
     icon: SmokeFree, 
-    color: '#ff9800', 
-    bgColor: 'rgba(255, 152, 0, 0.1)',
+    tone: 'warning',
     label: 'Needs to be Muzzled' 
   },
   'needs_meds': { 
     icon: MedicalServices, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Needs Meds' 
   },
   'needs_to_be_cage_dry': { 
     icon: LocalLaundryService, 
-    color: '#ff9800', 
-    bgColor: 'rgba(255, 152, 0, 0.1)',
+    tone: 'warning',
     label: 'Needs to be Cage Dry' 
   },
   'injury': { 
     icon: Healing, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Injury' 
   },
   'upper_respiratory': { 
     icon: MedicationLiquid, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Upper Respiratory' 
   },
   'gastrointestinal_gi': { 
     icon: MedicalServices, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Gastrointestinal GI' 
   },
   'papilloma': { 
     icon: VaccinesOutlined, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Papilloma' 
   },
 
   // Behavioral Management
   'bark_collar_approved': { 
     icon: VaccinesOutlined, 
-    color: '#4caf50', 
-    bgColor: 'rgba(76, 175, 80, 0.1)',
+    tone: 'success',
     label: 'Bark Collar Approved' 
   },
   'e_collar': { 
     icon: PlayArrow, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'E-Collar' 
   },
   'reintegration': { 
     icon: NewReleases, 
-    color: '#9c27b0', 
-    bgColor: 'rgba(156, 39, 176, 0.1)',
+    tone: 'secondary',
     label: 'Reintegration' 
   },
   'behavior_action_plan': { 
     icon: Psychology, 
-    color: '#ffeb3b', 
-    bgColor: 'rgba(255, 235, 59, 0.1)',
+    tone: 'warning',
     label: 'Behavior Action Plan' 
   },
 
   // Status and Alerts
   'yellow_flagged': { 
     icon: Flag, 
-    color: '#ffeb3b', 
-    bgColor: 'rgba(255, 235, 59, 0.1)',
+    tone: 'warning',
     label: 'Yellow Flagged' 
   },
   'red_flagged_dnr': { 
     icon: Flag, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Red Flagged - DNR' 
   },
   'late_to_appointments': { 
     icon: AccessTime, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Late To Appointments' 
   },
   'no_call_no_show': { 
     icon: CallMissed, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'No Call No Show' 
   },
   'eye_of_the_storm': { 
     icon: VisibilityOff, 
-    color: '#673ab7', 
-    bgColor: 'rgba(103, 58, 183, 0.1)',
+    tone: 'secondary',
     label: 'Eye of the storm' 
   },
 
   // Special Services
   'discount': { 
     icon: MoneyOff, 
-    color: '#4caf50', 
-    bgColor: 'rgba(76, 175, 80, 0.1)',
+    tone: 'success',
     label: 'Discount' 
   },
   'one_time_no_charge_fee': { 
     icon: CardGiftcard, 
-    color: '#2196f3', 
-    bgColor: 'rgba(33, 150, 243, 0.1)',
+    tone: 'info',
     label: '1Time No Charge Fee' 
   },
   'gets_a_kong': { 
     icon: Restaurant, 
-    color: '#8bc34a', 
-    bgColor: 'rgba(139, 195, 74, 0.1)',
+    tone: 'success',
     label: 'Gets a Kong' 
   },
   'gets_a_treat': { 
     icon: CardGiftcard, 
-    color: '#2196f3', 
-    bgColor: 'rgba(33, 150, 243, 0.1)',
+    tone: 'info',
     label: 'Gets a Treat' 
   },
   'poop_eater': { 
     icon: Restaurant, 
-    color: '#795548', 
-    bgColor: 'rgba(121, 85, 72, 0.1)',
+    tone: 'neutral',
     label: 'Poop Eater' 
   },
 
   // Accommodation
   'no_bed_blanket': { 
     icon: Hotel, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'NO BED / BLANKET' 
   },
   'grooming_waitlist': { 
     icon: Schedule, 
-    color: '#ff9800', 
-    bgColor: 'rgba(255, 152, 0, 0.1)',
+    tone: 'warning',
     label: 'Grooming Waitlist' 
   },
   'mobile_waitlist': { 
     icon: Business, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Mobile Waitlist' 
   },
 
   // New/First Time
   'first_time_daycare': { 
     icon: NewReleases, 
-    color: '#4fc3f7', 
-    bgColor: 'rgba(79, 195, 247, 0.1)',
+    tone: 'info',
     label: 'First Time Daycare' 
   },
   'first_time_boarder': { 
     icon: NewReleases, 
-    color: '#4caf50', 
-    bgColor: 'rgba(76, 175, 80, 0.1)',
+    tone: 'success',
     label: 'First Time Boarder' 
   },
   'former_ootw': { 
     icon: Favorite, 
-    color: '#4caf50', 
-    bgColor: 'rgba(76, 175, 80, 0.1)',
+    tone: 'success',
     label: 'Former OOTW' 
   },
 
   // Age-based
   'under_6_months': { 
     icon: Pets, 
-    color: '#e91e63', 
-    bgColor: 'rgba(233, 30, 99, 0.1)',
+    tone: 'secondary',
     label: 'Under 6 Months' 
   },
 
   // Rewards/Membership
   'rewards_member': { 
     icon: CardGiftcard, 
-    color: '#2196f3', 
-    bgColor: 'rgba(33, 150, 243, 0.1)',
+    tone: 'info',
     label: 'Rewards Member' 
   },
 
   // Management Approval
   'need_mgmt_approval': { 
     icon: Phone, 
-    color: '#f44336', 
-    bgColor: 'rgba(244, 67, 54, 0.1)',
+    tone: 'error',
     label: 'Need Mgmt. approval' 
   }
 };
 
 // Type definitions
+type IconTone = 'info' | 'success' | 'warning' | 'error' | 'secondary' | 'neutral';
+
 export interface PetIconData {
   icon: React.ComponentType;
-  color: string;
-  bgColor: string;
+  tone: IconTone;
   label: string;
 }
 
@@ -335,6 +296,38 @@ const PetIcons: React.FC<PetIconsProps> = ({
   variant = 'chip'
 }) => {
   if (!petData) return null;
+
+  const theme = useTheme();
+
+  const resolveTone = (tone: IconTone) => {
+    switch (tone) {
+      case 'info': {
+        const base = theme.palette.info.main;
+        return { color: base, bg: alpha(base, 0.12), border: alpha(base, 0.4) };
+      }
+      case 'success': {
+        const base = theme.palette.success.main;
+        return { color: base, bg: alpha(base, 0.12), border: alpha(base, 0.4) };
+      }
+      case 'warning': {
+        const base = theme.palette.warning.main;
+        return { color: base, bg: alpha(base, 0.15), border: alpha(base, 0.4) };
+      }
+      case 'error': {
+        const base = theme.palette.error.main;
+        return { color: base, bg: alpha(base, 0.12), border: alpha(base, 0.4) };
+      }
+      case 'secondary': {
+        const base = theme.palette.secondary.main;
+        return { color: base, bg: alpha(base, 0.12), border: alpha(base, 0.4) };
+      }
+      case 'neutral':
+      default: {
+        const base = theme.palette.text.secondary;
+        return { color: base, bg: alpha(base, 0.12), border: alpha(base, 0.3) };
+      }
+    }
+  };
 
   // Extract active icons from pet data
   const activeIcons: Array<{ key: string; data: PetIconData }> = [];
@@ -383,6 +376,7 @@ const PetIcons: React.FC<PetIconsProps> = ({
       <Stack direction="row" spacing={0.5} alignItems="center">
         {displayIcons.map(({ key, data }) => {
           const IconComponent = data.icon;
+          const toneStyles = resolveTone(data.tone);
           return (
             <Tooltip key={key} title={data.label} placement="top">
               <Box
@@ -393,8 +387,8 @@ const PetIcons: React.FC<PetIconsProps> = ({
                   width: getIconSize().width + 4,
                   height: getIconSize().height + 4,
                   borderRadius: '50%',
-                  backgroundColor: data.bgColor,
-                  color: data.color
+                  backgroundColor: toneStyles.bg,
+                  color: toneStyles.color
                 }}
               >
                 <IconComponent sx={{ fontSize: getIconSize().width }} />
@@ -407,8 +401,8 @@ const PetIcons: React.FC<PetIconsProps> = ({
             label={`+${remainingCount}`}
             size={getChipSize()}
             sx={{
-              backgroundColor: 'rgba(0,0,0,0.1)',
-              color: 'text.secondary',
+              backgroundColor: alpha(theme.palette.text.primary, 0.1),
+              color: theme.palette.text.secondary,
               height: getIconSize().height + 4,
               '& .MuiChip-label': { px: 0.5, fontSize: '0.7rem' }
             }}
@@ -423,12 +417,13 @@ const PetIcons: React.FC<PetIconsProps> = ({
       <Stack direction="row" spacing={0.5} alignItems="center">
         {displayIcons.map(({ key, data }) => {
           const IconComponent = data.icon;
+          const toneStyles = resolveTone(data.tone);
           return (
             <Tooltip key={key} title={data.label} placement="top">
               <IconComponent 
                 sx={{ 
                   fontSize: getIconSize().width,
-                  color: data.color
+                  color: toneStyles.color
                 }} 
               />
             </Tooltip>
@@ -439,8 +434,8 @@ const PetIcons: React.FC<PetIconsProps> = ({
             label={`+${remainingCount}`}
             size={getChipSize()}
             sx={{
-              backgroundColor: 'rgba(0,0,0,0.1)',
-              color: 'text.secondary',
+              backgroundColor: alpha(theme.palette.text.primary, 0.1),
+              color: theme.palette.text.secondary,
               height: getIconSize().height,
               '& .MuiChip-label': { px: 0.5, fontSize: '0.7rem' }
             }}
@@ -455,6 +450,7 @@ const PetIcons: React.FC<PetIconsProps> = ({
     <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
       {displayIcons.map(({ key, data }) => {
         const IconComponent = data.icon;
+        const toneStyles = resolveTone(data.tone);
         return (
           <Tooltip key={key} title={data.label} placement="top">
             <Chip
@@ -462,11 +458,11 @@ const PetIcons: React.FC<PetIconsProps> = ({
               label={size === 'large' ? data.label : ''}
               size={getChipSize()}
               sx={{
-                backgroundColor: data.bgColor,
-                color: data.color,
-                border: `1px solid ${data.color}`,
+                backgroundColor: toneStyles.bg,
+                color: toneStyles.color,
+                border: `1px solid ${toneStyles.border}`,
                 '& .MuiChip-icon': {
-                  color: data.color
+                  color: toneStyles.color
                 },
                 '& .MuiChip-label': {
                   fontSize: size === 'small' ? '0.7rem' : '0.8rem',
@@ -483,8 +479,8 @@ const PetIcons: React.FC<PetIconsProps> = ({
             label={`+${remainingCount}`}
             size={getChipSize()}
             sx={{
-              backgroundColor: 'rgba(0,0,0,0.1)',
-              color: 'text.secondary',
+              backgroundColor: alpha(theme.palette.text.primary, 0.1),
+              color: theme.palette.text.secondary,
               '& .MuiChip-label': { fontSize: '0.7rem', fontWeight: 600 }
             }}
           />

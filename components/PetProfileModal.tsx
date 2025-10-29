@@ -21,6 +21,7 @@ import {
   ListItemText,
   ListItemIcon
 } from '@mui/material';
+import { useTheme, alpha, lighten, darken } from '@mui/material/styles';
 import PetsIcon from '@mui/icons-material/Pets';
 import StraightenIcon from '@mui/icons-material/Straighten';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
@@ -79,6 +80,7 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
   contactName,
   eventId
 }) => {
+  const theme = useTheme();
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [pets, setPets] = useState<PetRecord[]>([]); // Use PetRecord type
@@ -138,13 +140,14 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
 
   // Get background color based on pet size - use correct key and check existence
   const getPetSizeColor = (size?: string) => {
-    if (!size || typeof size !== 'string') return '#f5f5f5'; // Check type
+    const neutral = theme.palette.background.default;
+    if (!size || typeof size !== 'string') return neutral;
     const lowerSize = size.toLowerCase();
-    if (lowerSize.includes('small')) return '#e3f2fd'; 
-    if (lowerSize.includes('medium')) return '#e8f5e9'; 
-    if (lowerSize.includes('large')) return '#fff8e1'; 
-    if (lowerSize.includes('extra large')) return '#ffebee'; 
-    return '#f5f5f5'; 
+    if (lowerSize.includes('small')) return alpha(theme.palette.info.main, 0.12);
+    if (lowerSize.includes('medium')) return alpha(theme.palette.success.main, 0.12);
+    if (lowerSize.includes('large')) return alpha(theme.palette.warning.main, 0.12);
+    if (lowerSize.includes('extra large')) return alpha(theme.palette.error.main, 0.12);
+    return neutral;
   };
 
   // Get grooming time text - use correct key
@@ -192,14 +195,14 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
       if (key.startsWith('icon_') && (value === 'yes' || value === true || value === 'true')) {
         return (
           <Chip 
-            label="Active" 
-            size="small" 
-            sx={{ 
-              bgcolor: '#e8f5e9', 
-              color: '#2e7d32',
-              fontWeight: 600,
-              fontSize: '0.75rem'
-            }} 
+             label="Active" 
+             size="small" 
+             sx={{ 
+               bgcolor: alpha(theme.palette.success.main, 0.15), 
+               color: theme.palette.success.main,
+               fontWeight: 600,
+               fontSize: '0.75rem'
+             }} 
           />
         );
       }
@@ -222,10 +225,24 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
         {/* Pet header */}
         <Paper 
            elevation={1} 
-           sx={{ p: 2, mb: 3, borderLeft: '4px solid #003087', backgroundColor: 'white', borderRadius: 2 }}
+           sx={{
+             p: 2,
+             mb: 3,
+             borderLeft: `4px solid ${theme.palette.primary.main}`,
+             backgroundColor: theme.palette.background.paper,
+             borderRadius: 2
+           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <Avatar sx={{ bgcolor: '#003087', mr: 2 }}><PetsIcon /></Avatar>
+            <Avatar
+              sx={{
+                bgcolor: theme.palette.primary.main,
+                color: theme.palette.primary.contrastText,
+                mr: 2
+              }}
+            >
+              <PetsIcon />
+            </Avatar>
             <Box>
               <Typography variant="h6" sx={{ fontWeight: 600 }}>{name}</Typography>
               <Typography variant="body2" color="text.secondary">{breed}</Typography>
@@ -255,7 +272,7 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
                     {formatKey(key)}:
                   </Typography>
                   {fileUrl ? (
-                    <Box sx={{ mt: 0.5, maxWidth: '150px', border: '1px solid #eee', p: 0.5, borderRadius: 1 }}> 
+                    <Box sx={{ mt: 0.5, maxWidth: '150px', border: `1px solid ${alpha(theme.palette.divider, 0.4)}`, p: 0.5, borderRadius: 1 }}> 
                       <a href={fileUrl} target="_blank" rel="noopener noreferrer">
                         <img src={fileUrl} alt="Profile" style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '4px' }} />
                       </a>
@@ -274,9 +291,9 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
                   elevation={0} 
                   sx={{ 
                     p: 1.5, 
-                    border: '1px solid #f5f5f5',
+                    border: `1px solid ${alpha(theme.palette.divider, 0.4)}`,
                     borderRadius: 2,
-                    bgcolor: 'white',
+                    bgcolor: theme.palette.background.paper,
                     transition: 'all 0.2s ease'
                   }}
                 >
@@ -316,9 +333,9 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
                           elevation={1} 
                           sx={{ 
                             p: 2, 
-                            border: '1px solid #e8f5e9',
+                            border: `1px solid ${alpha(theme.palette.success.main, 0.15)}`,
                             borderRadius: 2,
-                            bgcolor: '#fafffe',
+                            bgcolor: alpha(theme.palette.success.main, 0.05),
                             transition: 'all 0.2s ease',
                             '&:hover': {
                               boxShadow: 2
@@ -329,7 +346,7 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
                             variant="body2" 
                             sx={{ 
                               fontWeight: 600, 
-                              color: '#2e7d32', 
+                              color: theme.palette.success.main, 
                               display: 'block',
                               mb: 1
                             }}
@@ -363,7 +380,13 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
     >
       <DialogTitle
         id="pet-profile-title"
-        sx={{ bgcolor: '#003087', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+        sx={{
+          background: theme.customGradients.primary || theme.palette.primary.main,
+          color: theme.palette.primary.contrastText,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}
       >
         <Typography variant="h6">
           {contactName ? `${contactName}'s Pets` : 'Pet Profiles'}
@@ -373,7 +396,7 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
       <DialogContent dividers sx={{ pt: 2 }}>
         {loading && (
           <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}>
-            <CircularProgress sx={{ color: '#003087' }} />
+            <CircularProgress sx={{ color: theme.palette.primary.main }} />
           </Box>
         )}
         {error && (
@@ -395,8 +418,8 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
                     allowScrollButtonsMobile
                     sx={{ 
                       '& .MuiTab-root': { minWidth: 120, fontWeight: 600, textTransform: 'none' },
-                      '& .Mui-selected': { color: '#003087' },
-                      '& .MuiTabs-indicator': { backgroundColor: '#003087' }
+                      '& .Mui-selected': { color: theme.palette.primary.main },
+                      '& .MuiTabs-indicator': { backgroundColor: theme.palette.primary.main }
                     }}
                   >
                     {pets.map((pet, index) => (
@@ -426,7 +449,18 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
       </DialogContent>
 
       <DialogActions>
-        <Button onClick={onClose} variant="contained" sx={{ bgcolor: '#003087', '&:hover': { bgcolor: '#002266' } }}>
+        <Button
+          onClick={onClose}
+          variant="contained"
+          sx={{
+            background: theme.customGradients.primary || theme.palette.primary.main,
+            '&:hover': {
+              background: theme.customGradients.primary
+                ? theme.customGradients.primary
+                : darken(theme.palette.primary.main, 0.15)
+            }
+          }}
+        >
           Close
         </Button>
       </DialogActions>

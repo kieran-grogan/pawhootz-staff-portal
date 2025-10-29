@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Box, 
-  Card, 
-  CardContent, 
-  Typography, 
-  Avatar, 
-  Chip, 
+import {
+  Box,
+  Card,
+  CardContent,
+  Typography,
+  Avatar,
+  Chip,
   Divider,
   IconButton,
   Tooltip,
@@ -18,9 +18,11 @@ import {
   Link,
   TextField,
   CircularProgress,
-  Stack
+  Stack,
+  useTheme
 } from '@mui/material';
 import { format } from 'date-fns';
+import { alpha, darken } from '@mui/material/styles';
 import PersonIcon from '@mui/icons-material/Person';
 import PlaceIcon from '@mui/icons-material/Place';
 import NoteIcon from '@mui/icons-material/Note';
@@ -50,6 +52,7 @@ const PhoneModal: React.FC<PhoneModalProps> = ({
   contactName,
   phoneNumber
 }) => {
+  const theme = useTheme();
   // Format phone number for display and link
   const formattedPhoneNumber = phoneNumber?.replace(/\D/g, '');
   const displayPhoneNumber = phoneNumber || 'No phone number available';
@@ -61,7 +64,12 @@ const PhoneModal: React.FC<PhoneModalProps> = ({
       maxWidth="xs" 
       fullWidth
     >
-      <DialogTitle sx={{ bgcolor: '#003087', color: 'white' }}>
+      <DialogTitle
+        sx={{
+          background: theme.customGradients.primary || theme.palette.primary.main,
+          color: theme.palette.primary.contrastText
+        }}
+      >
         <Typography variant="h6">
           {contactName ? `Call ${contactName}` : 'Call Client'}
         </Typography>
@@ -73,7 +81,15 @@ const PhoneModal: React.FC<PhoneModalProps> = ({
           alignItems: 'center',
           py: 2
         }}>
-          <Avatar sx={{ bgcolor: '#003087', width: 56, height: 56, mb: 2 }}>
+          <Avatar
+            sx={{
+              bgcolor: theme.palette.primary.main,
+              color: theme.palette.primary.contrastText,
+              width: 56,
+              height: 56,
+              mb: 2
+            }}
+          >
             <PhoneIcon fontSize="large" />
           </Avatar>
           
@@ -92,13 +108,21 @@ const PhoneModal: React.FC<PhoneModalProps> = ({
           )}
           
           {formattedPhoneNumber && (
-            <Button 
-              variant="contained" 
-              color="primary" 
-              component="a" 
+            <Button
+              variant="contained"
+              color="primary"
+              component="a"
               href={`tel:${formattedPhoneNumber}`}
               startIcon={<PhoneIcon />}
-              sx={{ mt: 2, bgcolor: '#003087', '&:hover': { bgcolor: '#002266' } }}
+              sx={{
+                mt: 2,
+                background: theme.customGradients.primary || theme.palette.primary.main,
+                '&:hover': {
+                  background: theme.customGradients.primary
+                    ? theme.customGradients.primary
+                    : theme.palette.primary.dark
+                }
+              }}
             >
               Call Now
             </Button>
@@ -130,6 +154,7 @@ const SmsModal: React.FC<SmsModalProps> = ({
   contactName,
   contactPhone
 }) => {
+  const theme = useTheme();
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -177,7 +202,12 @@ const SmsModal: React.FC<SmsModalProps> = ({
       maxWidth="sm" 
       fullWidth
     >
-      <DialogTitle sx={{ bgcolor: '#003087', color: 'white' }}>
+      <DialogTitle
+        sx={{
+          background: theme.customGradients.primary || theme.palette.primary.main,
+          color: theme.palette.primary.contrastText
+        }}
+      >
         <Typography variant="h6">
           {contactName ? `Send SMS to ${contactName}` : 'Send SMS'}
         </Typography>
@@ -222,7 +252,14 @@ const SmsModal: React.FC<SmsModalProps> = ({
                 onClick={handleSendSms}
                 disabled={sending || !message.trim()}
                 startIcon={sending ? <CircularProgress size={20} /> : <SmsIcon />}
-                sx={{ bgcolor: '#003087', '&:hover': { bgcolor: '#002266' } }}
+                sx={{
+                  background: theme.customGradients.primary || theme.palette.primary.main,
+                  '&:hover': {
+                    background: theme.customGradients.primary
+                      ? theme.customGradients.primary
+                      : theme.palette.primary.dark
+                  }
+                }}
               >
                 {sending ? 'Sending...' : 'Send SMS'}
               </Button>
@@ -255,6 +292,7 @@ const EmailModal: React.FC<EmailModalProps> = ({
   contactName,
   contactEmail
 }) => {
+  const theme = useTheme();
   const [subject, setSubject] = useState('');
   const [emailContent, setEmailContent] = useState('');
   const [sending, setSending] = useState(false);
@@ -306,13 +344,18 @@ const EmailModal: React.FC<EmailModalProps> = ({
   };
 
   return (
-    <Dialog 
-      open={open} 
-      onClose={handleClose} 
-      maxWidth="md" 
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="md"
       fullWidth
     >
-      <DialogTitle sx={{ bgcolor: '#003087', color: 'white' }}>
+      <DialogTitle
+        sx={{
+          background: theme.customGradients.primary || theme.palette.primary.main,
+          color: theme.palette.primary.contrastText
+        }}
+      >
         <Typography variant="h6">
           {contactName ? `Send Email to ${contactName}` : 'Send Email'}
         </Typography>
@@ -369,7 +412,14 @@ const EmailModal: React.FC<EmailModalProps> = ({
                 onClick={handleSendEmail}
                 disabled={sending || !subject.trim() || !emailContent.trim()}
                 startIcon={sending ? <CircularProgress size={20} /> : <EmailIcon />}
-                sx={{ bgcolor: '#003087', '&:hover': { bgcolor: '#002266' } }}
+                sx={{
+                  background: theme.customGradients.primary || theme.palette.primary.main,
+                  '&:hover': {
+                    background: theme.customGradients.primary
+                      ? theme.customGradients.primary
+                      : theme.palette.primary.dark
+                  }
+                }}
               >
                 {sending ? 'Sending...' : 'Send Email'}
               </Button>
@@ -406,6 +456,7 @@ interface EventCardProps {
 }
 
 const EventCard: React.FC<EventCardProps> = ({ event }) => {
+  const theme = useTheme();
   const [notesModalOpen, setNotesModalOpen] = useState(false);
   const [addNoteModalOpen, setAddNoteModalOpen] = useState(false);
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
@@ -486,10 +537,10 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const isFace = event.title.toLowerCase().includes('face');
   
   const getBorderColor = () => {
-    if (isGrooming) return '#2196f3'; // Blue for grooming
-    if (isBath) return '#4caf50'; // Green for baths
-    if (isFace) return '#ff9800'; // Orange for face trims
-    return '#9e9e9e'; // Default gray
+    if (isGrooming) return theme.palette.info.main;
+    if (isBath) return theme.palette.success.main;
+    if (isFace) return theme.palette.warning.main;
+    return theme.palette.grey[400];
   };
 
   const handleOpenNotesModal = async () => {
@@ -641,7 +692,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
                     ml: 1, 
                     height: 20, 
                     fontSize: '0.7rem',
-                    bgcolor: 'rgba(0,0,0,0.08)'
+                    bgcolor: alpha(theme.palette.text.primary, 0.08)
                   }} 
                 />
               </Box>
@@ -665,12 +716,12 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
                       <>
                         {petNameIndicator && (
                           <Chip
-                            label={`🐕 ${petNameIndicator}`}
+                            label={petNameIndicator}
                             size="small"
                             sx={{
-                              backgroundColor: 'rgba(76, 175, 80, 0.1)',
-                              color: '#2e7d32',
-                              border: '1px solid rgba(76, 175, 80, 0.3)',
+                              backgroundColor: alpha(theme.palette.success.main, 0.15),
+                              color: theme.palette.success.main,
+                              border: `1px solid ${alpha(theme.palette.success.main, 0.3)}`,
                               fontWeight: 600,
                               fontSize: '0.7rem'
                             }}
@@ -698,7 +749,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
                       onClick={handleOpenPetProfileModal}
                       sx={{ 
                         mr: 1,
-                        color: '#4caf50' // Green color for pet icon
+                        color: theme.palette.success.main // Green color for pet icon
                       }}
                     >
                       <PetsIcon fontSize="small" />
@@ -740,7 +791,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
                       onClick={handleOpenSmsModal}
                       sx={{ 
                         mr: 1,
-                        color: '#ff9800' // Orange for SMS
+                        color: theme.palette.warning.main
                       }}
                       disabled={!contactPhone}
                     >
@@ -753,7 +804,7 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
                       onClick={handleOpenEmailModal}
                       sx={{ 
                         mr: 1,
-                        color: '#2196f3' // Blue for Email
+                        color: theme.palette.info.main
                       }}
                       disabled={!contactEmail}
                     >
@@ -764,7 +815,8 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
               )}
               <Avatar 
                 sx={{ 
-                  bgcolor: '#003087',
+                  bgcolor: theme.palette.primary.main,
+                  color: theme.palette.primary.contrastText,
                   width: 36,
                   height: 36
                 }}

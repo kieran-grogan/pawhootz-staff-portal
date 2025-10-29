@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+ï»¿import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -13,6 +13,7 @@ import {
   Tooltip,
   Typography
 } from '@mui/material';
+import { alpha, darken, lighten, useTheme } from '@mui/material/styles';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import PetsIcon from '@mui/icons-material/Pets';
 import CottageIcon from '@mui/icons-material/Cottage';
@@ -23,6 +24,11 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { endOfDay, format, startOfDay } from 'date-fns';
 import { getCalendarById, getCalendarEvents } from '@/services/staff-api.service';
+import {
+  clientConfig,
+  type BoardingCalendarConfigEntry,
+  type BoardingCalendarIconKey
+} from '@/config/clientConfig';
 
 const CANCELLED_STATUSES = new Set<string>([
   'cancelled',
@@ -46,6 +52,36 @@ const CAPACITY_KEYS = [
   'maxCapacity',
   'classSize'
 ] as const;
+
+const BOARDING_ICON_COMPONENTS: Record<BoardingCalendarIconKey, React.ElementType> = {
+  cottage: CottageIcon,
+  village: HolidayVillageIcon,
+  cabin: CabinIcon,
+  pets: PetsIcon
+};
+
+const DEFAULT_CALENDAR_ICONS: BoardingCalendarIconKey[] = ['cottage', 'village', 'cabin'];
+
+const FALLBACK_BOARDING_CALENDARS: BoardingCalendarConfigEntry[] = [
+  {
+    id: 'GmhrXLC9VYsmFNLXWg1x',
+    label: 'North Wing',
+    icon: 'cottage',
+    colorToken: 'accent1'
+  },
+  {
+    id: 'Mio0TwZKlZRwXEQIJ1FC',
+    label: 'Central Wing',
+    icon: 'village',
+    colorToken: 'accent0'
+  },
+  {
+    id: 'RPGNTsMRo8yJpuALjPOM',
+    label: 'South Wing',
+    icon: 'cabin',
+    colorToken: 'accent3'
+  }
+];
 
 const asString = (value: unknown): string | null => {
   if (typeof value === 'string') {
@@ -132,36 +168,6 @@ interface BoardingCalendarConfig {
   icon: React.ElementType;
 }
 
-const BOARDING_CALENDARS: BoardingCalendarConfig[] = [
-  {
-    id: 'GmhrXLC9VYsmFNLXWg1x',
-    label: "Nala's Den",
-    gradient: 'linear-gradient(180deg, #fb923c 0%, #f97316 100%)',
-    roofColor: '#f59e0b',
-    progressColor: '#fef3c7',
-    chipBackground: 'rgba(255,255,255,0.18)',
-    icon: CottageIcon
-  },
-  {
-    id: 'Mio0TwZKlZRwXEQIJ1FC',
-    label: "Trin's Town",
-    gradient: 'linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%)',
-    roofColor: '#0284c7',
-    progressColor: '#e0f2fe',
-    chipBackground: 'rgba(255,255,255,0.18)',
-    icon: HolidayVillageIcon
-  },
-  {
-    id: 'RPGNTsMRo8yJpuALjPOM',
-    label: "Chuck's Alley",
-    gradient: 'linear-gradient(180deg, #c084fc 0%, #a855f7 100%)',
-    roofColor: '#7c3aed',
-    progressColor: '#ede9fe',
-    chipBackground: 'rgba(255,255,255,0.18)',
-    icon: CabinIcon
-  }
-];
-
 interface BoardingEvent {
   id: string;
   contactName: string;
@@ -187,11 +193,83 @@ type BoardingCapacityPanelProps = {
 };
 
 const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationId }) => {
+  const theme = useTheme();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [snapshots, setSnapshots] = useState<BoardingSnapshot[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
+
+  const resolvedCalendars = useMemo<BoardingCalendarConfig[]>(() => {
+    const definitions =
+      clientConfig.modules?.boarding?.calendars?.length
+        ? clientConfig.modules.boarding.calendars
+        : FALLBACK_BOARDING_CALENDARS;
+
+    const accents = clientConfig.colors?.accents ?? [];
+    const fallbackAccent = (index: number) =>
+      accents.length > 0 ? accents[index % accents.length] : theme.palette.primary.main;
+
+    const getColorFromToken = (token: string | undefined, index: number): string => {
+      if (!token) {
+        return fallbackAccent(index);
+      }
+
+      if (token.startsWith('accent')) {
+        const accentIndex = Number(token.replace('accent', ''));
+        if (Number.isFinite(accentIndex) && accentIndex >= 0 && accentIndex < accents.length) {
+          return accents[accentIndex];
+        }
+      }
+
+      switch (token) {
+        case 'primary':
+          return theme.palette.primary.main;
+        case 'secondary':
+          return theme.palette.secondary.main;
+        case 'success':
+          return theme.palette.success.main;
+        case 'warning':
+          return theme.palette.warning.main;
+        case 'info':
+          return theme.palette.info.main;
+        default:
+          return fallbackAccent(index);
+      }
+    };
+
+    return definitions.map((definition, index) => {
+      const defaultIcon = DEFAULT_CALENDAR_ICONS[index % DEFAULT_CALENDAR_ICONS.length] ?? 'pets';
+      const iconKey: BoardingCalendarIconKey =
+        definition.icon && BOARDING_ICON_COMPONENTS[definition.icon]
+          ? definition.icon
+          : defaultIcon;
+      const IconComponent = BOARDING_ICON_COMPONENTS[iconKey] ?? PetsIcon;
+
+      const baseColor =
+        definition.colors?.base ??
+        getColorFromToken(definition.colorToken, index) ??
+        fallbackAccent(index);
+
+      const gradient =
+        definition.colors?.gradient ??
+        `linear-gradient(180deg, ${lighten(baseColor, 0.12)} 0%, ${darken(baseColor, 0.08)} 100%)`;
+      const roofColor = definition.colors?.roof ?? darken(baseColor, 0.2);
+      const progressColor = definition.colors?.progress ?? lighten(baseColor, 0.35);
+      const chipBackground =
+        definition.colors?.chipBackground ?? alpha('#ffffff', 0.18);
+
+      return {
+        id: definition.id,
+        label: definition.label,
+        gradient,
+        roofColor,
+        progressColor,
+        chipBackground,
+        icon: IconComponent
+      };
+    });
+  }, [theme]);
 
   const selectedDateLabel = useMemo(
     () => format(selectedDate, 'EEEE, MMMM d, yyyy'),
@@ -201,6 +279,16 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
   useEffect(() => {
     if (!locationId) {
       setSnapshots([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
+    if (resolvedCalendars.length === 0) {
+      setSnapshots([]);
+      setError(
+        'No boarding calendars are configured. Update clientConfig.modules.boarding.calendars to enable this panel.'
+      );
       setLoading(false);
       return;
     }
@@ -215,71 +303,86 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
         const rangeStart = startOfDay(selectedDate);
         const rangeEnd = endOfDay(selectedDate);
 
-        const results = await Promise.allSettled(
-          BOARDING_CALENDARS.map(async (config) => {
-            const [calendarRaw, eventsPayload] = await Promise.all([
-              getCalendarById(config.id),
-              getCalendarEvents(config.id, rangeStart, rangeEnd)
-            ]);
-
-            const calendar = (calendarRaw ?? {}) as Record<string, unknown>;
-            const capacity = readCapacity(calendar);
-
-            const payload = eventsPayload as { events?: unknown };
-            const rawEvents = Array.isArray(payload?.events)
-              ? payload.events
-              : Array.isArray(eventsPayload)
-                ? (eventsPayload as unknown[])
-                : [];
-
-            const normalizedEvents: BoardingEvent[] = rawEvents.map((rawEvent) => {
-              const record = (rawEvent ?? {}) as Record<string, unknown>;
-              const id = asString(record['id']) ?? `${config.id}-${toTimestamp(record['startTime']) ?? Date.now()}`;
-              const title = asString(record['title']) ?? config.label;
-              const status = asString(record['appointmentStatus'])?.toLowerCase() ?? '';
-              const startTime = toTimestamp(record['startTime']);
-
-              let contactName = asString(record['contactName']);
-              if (!contactName) {
-                const contactValue = record['contact'];
-                if (contactValue && typeof contactValue === 'object') {
-                  const contactRecord = contactValue as Record<string, unknown>;
-                  contactName = asString(contactRecord['name']);
-                }
-              }
-
-              return {
-                id,
-                contactName: contactName ?? 'Guest Pup',
-                title,
-                status,
-                startTime
-              };
-            });
-
-            const activeEvents = normalizedEvents.filter((event) => !CANCELLED_STATUSES.has(event.status));
-            const booked = activeEvents.length;
-            const remaining = capacity != null ? capacity - booked : null;
-            const occupancy = capacity && capacity > 0 ? Math.round((booked / capacity) * 100) : null;
-
-            const statuses = activeEvents.reduce<Record<string, number>>((acc, event) => {
-              const statusKey = event.status || 'scheduled';
-              acc[statusKey] = (acc[statusKey] ?? 0) + 1;
-              return acc;
-            }, {});
-
+        const snapshotPromises = resolvedCalendars.map(async (config) => {
+          if (!config.id) {
             return {
               config,
-              capacity,
-              booked,
-              remaining,
-              occupancy,
-              statuses,
-              cancelledCount: normalizedEvents.length - activeEvents.length,
-              events: activeEvents
+              capacity: null,
+              booked: 0,
+              remaining: null,
+              occupancy: null,
+              statuses: {},
+              cancelledCount: 0,
+              events: [],
+              error: 'Calendar ID not configured.'
             } satisfies BoardingSnapshot;
-          })
-        );
+          }
+
+          const [calendarRaw, eventsPayload] = await Promise.all([
+            getCalendarById(config.id),
+            getCalendarEvents(config.id, rangeStart, rangeEnd)
+          ]);
+
+          const calendar = (calendarRaw ?? {}) as Record<string, unknown>;
+          const capacity = readCapacity(calendar);
+
+          const payload = eventsPayload as { events?: unknown };
+          const rawEvents = Array.isArray(payload?.events)
+            ? payload.events
+            : Array.isArray(eventsPayload)
+              ? (eventsPayload as unknown[])
+              : [];
+
+          const normalizedEvents: BoardingEvent[] = rawEvents.map((rawEvent) => {
+            const record = (rawEvent ?? {}) as Record<string, unknown>;
+            const id =
+              asString(record['id']) ?? `${config.id}-${toTimestamp(record['startTime']) ?? Date.now()}`;
+            const title = asString(record['title']) ?? config.label;
+            const status = asString(record['appointmentStatus'])?.toLowerCase() ?? '';
+            const startTime = toTimestamp(record['startTime']);
+
+            let contactName = asString(record['contactName']);
+            if (!contactName) {
+              const contactValue = record['contact'];
+              if (contactValue && typeof contactValue === 'object') {
+                const contactRecord = contactValue as Record<string, unknown>;
+                contactName = asString(contactRecord['name']);
+              }
+            }
+
+            return {
+              id,
+              contactName: contactName ?? 'Guest Pup',
+              title,
+              status,
+              startTime
+            };
+          });
+
+          const activeEvents = normalizedEvents.filter((event) => !CANCELLED_STATUSES.has(event.status));
+          const booked = activeEvents.length;
+          const remaining = capacity != null ? capacity - booked : null;
+          const occupancy = capacity && capacity > 0 ? Math.round((booked / capacity) * 100) : null;
+
+          const statuses = activeEvents.reduce<Record<string, number>>((acc, event) => {
+            const statusKey = event.status || 'scheduled';
+            acc[statusKey] = (acc[statusKey] ?? 0) + 1;
+            return acc;
+          }, {});
+
+          return {
+            config,
+            capacity,
+            booked,
+            remaining,
+            occupancy,
+            statuses,
+            cancelledCount: normalizedEvents.length - activeEvents.length,
+            events: activeEvents
+          } satisfies BoardingSnapshot;
+        });
+
+        const results = await Promise.allSettled(snapshotPromises);
 
         if (cancelled) {
           return;
@@ -290,10 +393,10 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
             return result.value;
           }
 
-          console.warn(`Failed to load boarding calendar ${BOARDING_CALENDARS[index].id}`, result.reason);
+          console.warn(`Failed to load boarding calendar ${resolvedCalendars[index].id}`, result.reason);
 
           return {
-            config: BOARDING_CALENDARS[index],
+            config: resolvedCalendars[index],
             capacity: null,
             booked: 0,
             remaining: null,
@@ -301,7 +404,10 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
             statuses: {},
             cancelledCount: 0,
             events: [],
-            error: 'Unable to load calendar data.'
+            error:
+              result.reason instanceof Error
+                ? result.reason.message
+                : 'Unable to load calendar data.'
           } as BoardingSnapshot;
         });
 
@@ -327,7 +433,7 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
     return () => {
       cancelled = true;
     };
-  }, [locationId, selectedDate, refreshNonce]);
+  }, [locationId, selectedDate, refreshNonce, resolvedCalendars]);
 
   const handleRefresh = () => {
     setRefreshNonce((value) => value + 1);
@@ -396,8 +502,8 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
         )}
         <Grid container spacing={3}>
           {loading && snapshots.length === 0
-            ? BOARDING_CALENDARS.map((config) => (
-                <Grid item xs={12} md={4} key={config.id}>
+            ? resolvedCalendars.map((config) => (
+                <Grid item xs={12} md={4} key={config.id || config.label}>
                   <Card
                     sx={{
                       position: 'relative',
@@ -545,7 +651,7 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
                                   ? isOverCapacity
                                     ? Math.abs(snapshot.remaining ?? 0)
                                     : vacancyValue
-                                  : '—'}
+                                  : 'â€”'}
                               </Typography>
                             </Box>
                             <Box
@@ -561,7 +667,7 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
                                 Capacity
                               </Typography>
                               <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                                {snapshot.capacity ?? '—'}
+                                {snapshot.capacity ?? 'â€”'}
                               </Typography>
                             </Box>
                           </Stack>
@@ -695,3 +801,4 @@ const BoardingCapacityPanel: React.FC<BoardingCapacityPanelProps> = ({ locationI
 };
 
 export default BoardingCapacityPanel;
+
