@@ -1,4 +1,4 @@
-import { alpha, createTheme } from '@mui/material/styles';
+import { alpha, createTheme, darken, lighten } from '@mui/material/styles';
 import { clientConfig } from '@/config/clientConfig';
 
 declare module '@mui/material/styles' {
@@ -12,53 +12,87 @@ declare module '@mui/material/styles' {
 
 const { colors } = clientConfig;
 
+const fallbackGradients: Record<string, string> = {
+  primary: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
+  action: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
+  surface: 'linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.7) 100%)',
+  drawer: 'linear-gradient(145deg, #3c1f66 0%, #5a2d91 50%, #f36f21 100%)'
+};
+
+const customGradients = {
+  ...fallbackGradients,
+  ...colors?.gradients
+};
+
+const primaryPalette = {
+  main: colors?.primary?.main ?? '#5a2d91',
+  light: colors?.primary?.light ?? '#7d48c2',
+  dark: colors?.primary?.dark ?? '#3c1f66',
+  contrastText: colors?.primary?.contrastText ?? '#ffffff'
+};
+
+const secondaryPalette = {
+  main: colors?.secondary?.main ?? '#f36f21',
+  light: colors?.secondary?.light ?? '#ff904f',
+  dark: colors?.secondary?.dark ?? '#c45418',
+  contrastText: colors?.secondary?.contrastText ?? '#ffffff'
+};
+
+const accentTeal = colors?.accents?.[0] ?? '#2dd4bf';
+const accentAmber = colors?.accents?.[1] ?? '#f5a524';
+const accentSlate = colors?.accents?.[2] ?? '#94a3b8';
+const accentIndigo = colors?.accents?.[3] ?? primaryPalette.main;
+
+const successPalette = {
+  main: accentTeal,
+  light: lighten(accentTeal, 0.15),
+  dark: darken(accentTeal, 0.2),
+  contrastText: '#ffffff'
+};
+
+const warningPalette = {
+  main: accentAmber,
+  light: lighten(accentAmber, 0.15),
+  dark: darken(accentAmber, 0.2),
+  contrastText: '#ffffff'
+};
+
+const infoPalette = {
+  main: accentIndigo,
+  light: lighten(accentIndigo, 0.15),
+  dark: darken(accentIndigo, 0.2),
+  contrastText: '#ffffff'
+};
+
+const successSurface = alpha(successPalette.main, 0.12);
+const warningSurface = alpha(warningPalette.main, 0.12);
+const infoSurface = alpha(infoPalette.main, 0.12);
+
+const primaryGradient = customGradients.primary ?? `linear-gradient(135deg, ${primaryPalette.main} 0%, ${secondaryPalette.main} 100%)`;
+const actionGradient = customGradients.action ?? primaryGradient;
+
 export const theme = createTheme({
-  customGradients: colors.gradients,
+  customGradients,
   palette: {
     mode: 'light',
-    primary: {
-      main: colors.primary.main,
-      light: colors.primary.light,
-      dark: colors.primary.dark,
-      contrastText: colors.primary.contrastText
-    },
-    secondary: {
-      main: colors.secondary.main,
-      light: colors.secondary.light,
-      dark: colors.secondary.dark,
-      contrastText: colors.secondary.contrastText
-    },
+    primary: primaryPalette,
+    secondary: secondaryPalette,
     error: {
       main: '#d32f2f',
       light: '#ef5350',
       dark: '#c62828',
       contrastText: '#ffffff'
     },
-    warning: {
-      main: '#ed6c02',
-      light: '#ff9800',
-      dark: '#e65100',
-      contrastText: '#ffffff'
-    },
-    info: {
-      main: '#0288d1',
-      light: '#03a9f4',
-      dark: '#01579b',
-      contrastText: '#ffffff'
-    },
-    success: {
-      main: '#2e7d32',
-      light: '#4caf50',
-      dark: '#1b5e20',
-      contrastText: '#ffffff'
-    },
+    warning: warningPalette,
+    info: infoPalette,
+    success: successPalette,
     background: {
-      default: '#f5f5f5',
+      default: '#fdf7f2',
       paper: '#ffffff'
     },
     text: {
-      primary: 'rgba(0, 0, 0, 0.87)',
-      secondary: 'rgba(0, 0, 0, 0.6)'
+      primary: '#2b1e38',
+      secondary: '#6f6582'
     }
   },
   shape: {
@@ -66,13 +100,18 @@ export const theme = createTheme({
   },
   spacing: 4,
   typography: {
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif',
+    h1: { fontSize: '2.5rem', fontWeight: 600 },
+    h2: { fontSize: '2rem', fontWeight: 600 },
+    h3: { fontSize: '1.5rem', fontWeight: 600 },
+    body1: { fontSize: '1rem', lineHeight: 1.5 },
     h6: {
       fontWeight: 600,
       letterSpacing: '0.02em'
     },
     button: {
       textTransform: 'none',
-      fontWeight: 700
+      fontWeight: 500
     }
   },
   components: {
@@ -89,7 +128,14 @@ export const theme = createTheme({
             outline: `3px solid ${alpha(muiTheme.palette.primary.main, 0.32)}`,
             outlineOffset: 2
           }
-        })
+        }),
+        containedPrimary: {
+          background: actionGradient,
+          color: '#ffffff',
+          '&:hover': {
+            background: customGradients.drawer
+          }
+        }
       }
     },
     MuiCard: {
@@ -110,7 +156,19 @@ export const theme = createTheme({
         root: ({ theme: muiTheme }) => ({
           borderRadius: muiTheme.shape.borderRadius,
           fontWeight: 600
-        })
+        }),
+        filledSuccess: {
+          backgroundColor: successSurface,
+          color: successPalette.main
+        },
+        filledWarning: {
+          backgroundColor: warningSurface,
+          color: warningPalette.main
+        },
+        filledInfo: {
+          backgroundColor: infoSurface,
+          color: infoPalette.main
+        }
       }
     },
     MuiAlert: {
@@ -130,6 +188,20 @@ export const theme = createTheme({
         root: ({ theme: muiTheme }) => ({
           borderRadius: muiTheme.shape.borderRadius / 2
         })
+      }
+    },
+    MuiAppBar: {
+      styleOverrides: {
+        colorPrimary: {
+          background: primaryGradient
+        }
+      }
+    },
+    MuiPaper: {
+      styleOverrides: {
+        outlined: {
+          borderColor: alpha(accentSlate, 0.2)
+        }
       }
     }
   }

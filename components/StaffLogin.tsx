@@ -27,7 +27,7 @@ import { clientConfig } from '@/config/clientConfig';
 const StaffLogin: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const { copy, logo, companyName } = clientConfig;
+  const { copy, logo, companyName, appName } = clientConfig;
   const gradients = theme.customGradients || {};
   const surfaceGradient =
     gradients.surface ||
@@ -35,8 +35,8 @@ const StaffLogin: React.FC = () => {
       theme.palette.background.default,
       0.85
     )} 100%)`;
-  const logoSrc = logo.light || logo.dark || '';
-  const logoAlt = logo.altText || companyName;
+  const logoSrc = logo.light || logo.dark || '/assets/pawhootz-logo-circle.png';
+  const logoAlt = logo.altText || companyName || appName;
   const featureList = (copy.featureList && copy.featureList.length > 0)
     ? copy.featureList
     : [
@@ -52,7 +52,7 @@ const StaffLogin: React.FC = () => {
   const dottedPattern = `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='${dottedColor}' fill-opacity='0.02'%3E%3Ccircle cx='30' cy='30' r='1'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`;
   const successGradient = `linear-gradient(135deg, ${alpha(theme.palette.success.main, 0.9)} 0%, ${theme.palette.success.main} 100%)`;
   const loginHeadline = copy.loginHeadline || clientConfig.appName;
-  const loginSubtitle = companyName;
+  const loginSubtitle = companyName || appName;
   const descriptionCopy = copy.loginBlurb || 'Access your personalized dashboard with appointments, customer information, and team collaboration tools.';
   const authWarningCopy = copy.authWarning || 'This portal is restricted to authorized staff members. Customer access is provided through the client portal.';
   const integrationHeading = providerLabel ? `${providerLabel} Integration` : 'Secure Integration';
@@ -425,3 +425,4 @@ const StaffLogin: React.FC = () => {
 };
 
 export default StaffLogin; 
+

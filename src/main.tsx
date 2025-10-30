@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
+import { CssBaseline } from '@mui/material';
 import { StaffAuthProvider } from '@/contexts/StaffAuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import theme from './theme';
@@ -15,6 +16,7 @@ ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ThemeProvider theme={theme}>
+        <CssBaseline />
         <BrowserRouter>
           <StaffAuthProvider>
             <App />

@@ -1,7 +1,7 @@
-# Champs Staff Portal Architecture
+# PawHootz Staff Portal Architecture
 
 ## Overview
-The Champs Staff Portal is a single page application deployed on Vercel. It relies entirely on GoHighLevel/LeadConnector REST APIs for data. There is **no custom backend or database**—all state beyond the current session is persisted using HighLevel entities such as Notes or Tasks.
+The PawHootz Staff Portal is a single page application deployed on Vercel. It relies entirely on GoHighLevel/LeadConnector REST APIs for data. There is **no custom backend or database**—all state beyond the current session is persisted using HighLevel entities such as Notes or Tasks.
 
 ```
 +-------------+       +---------------+       +-------------------+

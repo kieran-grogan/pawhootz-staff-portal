@@ -58,9 +58,9 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
   const activeNavBackground = `linear-gradient(135deg, ${whiteOverlay(0.2)} 0%, ${whiteOverlay(0.1)} 100%)`;
   const hoverNavBackground = `linear-gradient(135deg, ${whiteOverlay(0.15)} 0%, ${whiteOverlay(0.08)} 100%)`;
   const { logo, companyName, shortName, tagline, appName } = clientConfig;
-  const logoSrc = logo.light || logo.dark || '';
-  const brandShortName = (shortName || companyName).toUpperCase();
-  const brandTagline = tagline || companyName;
+  const logoSrc = logo.light || logo.dark || '/assets/pawhootz-logo-circle.png';
+  const brandShortName = (shortName || companyName || appName).toUpperCase();
+  const brandTagline = tagline || companyName || appName;
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -515,3 +515,4 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
 };
 
 export default StaffLayout; 
+
