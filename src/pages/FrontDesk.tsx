@@ -8,6 +8,9 @@ import {
   CardContent,
   Chip,
   Container,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Divider,
   Paper,
   Skeleton,
@@ -29,6 +32,14 @@ import EmailIcon from '@mui/icons-material/Email';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import HolidayVillageIcon from '@mui/icons-material/HolidayVillage';
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
+import AddIcon from '@mui/icons-material/Add';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import EditIcon from '@mui/icons-material/Edit';
+import CancelIcon from '@mui/icons-material/Cancel';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import CollectionsIcon from '@mui/icons-material/Collections';
+import PetsIcon from '@mui/icons-material/Pets';
+import { IconButton, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
 import { format, endOfDay, startOfDay } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { useStaffAuth } from '@/contexts/StaffAuthContext';
@@ -40,6 +51,13 @@ import StatusBadge, {
 import PetChips from '@/components/PetChips';
 import AddNoteModal from '@/components/AddNoteModal';
 import TaskDrawer from '@/components/TaskDrawer';
+import ContactSearch from '@/components/ContactSearch';
+import AppointmentBookingModal from '@/components/AppointmentBookingModal';
+import RescheduleModal from '@/components/RescheduleModal';
+import CancelAppointmentDialog from '@/components/CancelAppointmentDialog';
+import PhotoUploadModal from '@/components/PhotoUploadModal';
+import PhotoGallery from '@/components/PhotoGallery';
+import PetRecordModal from '@/components/PetRecordModal';
 import {
   ContactNote,
   Pet,
@@ -49,7 +67,8 @@ import {
   getContact,
   getContactNotes,
   getContactPetAssociations,
-  getPetRecord
+  getPetRecord,
+  ContactSearchResult
 } from '@/services/staff-api.service';
 
 interface FrontDeskAppointment {
@@ -61,6 +80,7 @@ interface FrontDeskAppointment {
   contactName: string;
   contactEmail?: string;
   contactPhone?: string;
+  calendarId?: string;
   calendarName?: string;
   calendarColor?: string;
   pets: Pet[];
@@ -184,6 +204,13 @@ const FrontDeskPage: React.FC = () => {
   const [taskSummary, setTaskSummary] = useState<Record<string, TaskSummary>>({});
   const [taskDrawer, setTaskDrawer] = useState<{ contactId: string; contactName: string } | null>(null);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [appointmentModalOpen, setAppointmentModalOpen] = useState(false);
+  const [rescheduleModal, setRescheduleModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
+  const [cancelDialog, setCancelDialog] = useState<{ appointment: FrontDeskAppointment } | null>(null);
+  const [actionMenuAnchor, setActionMenuAnchor] = useState<{ element: HTMLElement; appointment: FrontDeskAppointment } | null>(null);
+  const [photoUploadModal, setPhotoUploadModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
+  const [photoGalleryModal, setPhotoGalleryModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
+  const [addPetModal, setAddPetModal] = useState<{ contactId: string; contactName: string } | null>(null);
 
   const [activeSection, setActiveSection] = useState<'boarding' | 'queue'>('queue');
 
@@ -227,6 +254,7 @@ const FrontDeskPage: React.FC = () => {
           const endTime = normalizeTimestamp((event as { endTime?: unknown }).endTime) ?? undefined;
           const fallbackIdBase = (event as { title?: string }).title ?? 'event';
           const eventId = (event as { id?: string }).id ?? `${startTime}-${fallbackIdBase}`;
+          const calendarId = (event as { calendarId?: string }).calendarId;
           const calendarName = (event as { calendarName?: string }).calendarName;
           const calendarColor = (event as { calendarColor?: string }).calendarColor;
           const title = (event as { title?: string }).title ?? calendarName ?? 'Appointment';
@@ -294,6 +322,7 @@ const FrontDeskPage: React.FC = () => {
             contactName,
             contactEmail,
             contactPhone,
+            calendarId,
             calendarName,
             calendarColor,
             pets,
@@ -662,7 +691,16 @@ const FrontDeskPage: React.FC = () => {
                                 </Box>
                               </Stack>
                               <Stack spacing={1} alignItems={{ xs: 'flex-start', md: 'flex-end' }}>
-                                <StatusBadge status={appointment.status} />
+                                <Stack direction="row" spacing={1} alignItems="center">
+                                  <StatusBadge status={appointment.status} />
+                                  <IconButton
+                                    size="small"
+                                    onClick={(e) => setActionMenuAnchor({ element: e.currentTarget, appointment })}
+                                    sx={{ color: 'text.secondary' }}
+                                  >
+                                    <MoreVertIcon fontSize="small" />
+                                  </IconButton>
+                                </Stack>
                                 {appointment.lastStatusAt && (
                                   <Typography variant="caption" color="text.secondary">
                                     Updated {format(new Date(appointment.lastStatusAt), 'h:mm a')}
@@ -861,8 +899,8 @@ const FrontDeskPage: React.FC = () => {
                 )}
                 <Button
                   variant="contained"
-                  onClick={loadAppointments}
-                  startIcon={<RefreshIcon />}
+                  onClick={() => setAppointmentModalOpen(true)}
+                  startIcon={<AddIcon />}
                   sx={{
                     bgcolor: whiteOverlay(0.22),
                     color: theme.palette.common.white,
@@ -872,7 +910,24 @@ const FrontDeskPage: React.FC = () => {
                     }
                   }}
                 >
-                  Refresh day
+                  New Appointment
+                </Button>
+                <Button
+                  variant="outlined"
+                  onClick={loadAppointments}
+                  startIcon={<RefreshIcon />}
+                  sx={{
+                    bgcolor: whiteOverlay(0.16),
+                    color: theme.palette.common.white,
+                    borderColor: whiteOverlay(0.25),
+                    fontWeight: 600,
+                    '&:hover': {
+                      bgcolor: whiteOverlay(0.24),
+                      borderColor: whiteOverlay(0.35)
+                    }
+                  }}
+                >
+                  Refresh
                 </Button>
               </Stack>
             </Stack>
@@ -912,6 +967,32 @@ const FrontDeskPage: React.FC = () => {
               ))}
             </Stack>
           </Box>
+
+          {/* Contact Search Bar */}
+          <Paper
+            elevation={2}
+            sx={{
+              p: 2,
+              borderRadius: 3,
+              bgcolor: 'background.paper',
+              border: `1px solid ${theme.palette.divider}`
+            }}
+          >
+            <ContactSearch
+              onContactSelect={(contact: ContactSearchResult) => {
+                const displayName = contact.name || 
+                  [contact.firstName, contact.lastName].filter(Boolean).join(' ') ||
+                  'Customer';
+                setNoteModal({
+                  open: true,
+                  contactId: contact.id,
+                  contactName: displayName
+                });
+              }}
+              placeholder="Search customers by name, phone, or email..."
+              maxResults={10}
+            />
+          </Paper>
 
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 3, md: 4 }} alignItems="flex-start">
             <Box sx={{ width: { xs: '100%', md: 240 }, flexShrink: 0 }}>
@@ -992,6 +1073,134 @@ const FrontDeskPage: React.FC = () => {
         onSummaryChange={handleTaskSummaryChange}
       />
 
+      <AppointmentBookingModal
+        open={appointmentModalOpen}
+        onClose={() => setAppointmentModalOpen(false)}
+        onAppointmentCreated={() => {
+          loadAppointments();
+        }}
+      />
+
+      {rescheduleModal && (
+        <RescheduleModal
+          open={Boolean(rescheduleModal)}
+          onClose={() => setRescheduleModal(null)}
+          appointmentId={rescheduleModal.appointment.eventId}
+          currentTitle={rescheduleModal.appointment.title}
+          currentCustomerName={rescheduleModal.appointment.contactName}
+          currentStartTime={rescheduleModal.appointment.startTime}
+          currentEndTime={rescheduleModal.appointment.endTime}
+          currentCalendarId={rescheduleModal.appointment.calendarId}
+          currentDescription={undefined}
+          onAppointmentRescheduled={() => {
+            loadAppointments();
+            setRescheduleModal(null);
+          }}
+        />
+      )}
+
+      {cancelDialog && (
+        <CancelAppointmentDialog
+          open={Boolean(cancelDialog)}
+          onClose={() => setCancelDialog(null)}
+          appointmentId={cancelDialog.appointment.eventId}
+          appointmentTitle={cancelDialog.appointment.title}
+          customerName={cancelDialog.appointment.contactName}
+          appointmentDate={cancelDialog.appointment.startTime}
+          onAppointmentCancelled={() => {
+            loadAppointments();
+            setCancelDialog(null);
+          }}
+          isRecurring={false}
+        />
+      )}
+
+      <Menu
+        anchorEl={actionMenuAnchor?.element}
+        open={Boolean(actionMenuAnchor)}
+        onClose={() => setActionMenuAnchor(null)}
+        anchorOrigin={{
+          vertical: 'bottom',
+          horizontal: 'right'
+        }}
+        transformOrigin={{
+          vertical: 'top',
+          horizontal: 'right'
+        }}
+      >
+        <MenuItem
+          onClick={() => {
+            if (actionMenuAnchor) {
+              setRescheduleModal({ appointment: actionMenuAnchor.appointment });
+              setActionMenuAnchor(null);
+            }
+          }}
+        >
+          <ListItemIcon>
+            <EditIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Reschedule</ListItemText>
+        </MenuItem>
+        {actionMenuAnchor?.appointment.contactId && (
+          <MenuItem
+            onClick={() => {
+              if (actionMenuAnchor) {
+                setAddPetModal({
+                  contactId: actionMenuAnchor.appointment.contactId!,
+                  contactName: actionMenuAnchor.appointment.contactName
+                });
+                setActionMenuAnchor(null);
+              }
+            }}
+          >
+            <ListItemIcon>
+              <PetsIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Add Pet</ListItemText>
+          </MenuItem>
+        )}
+        <MenuItem
+          onClick={() => {
+            if (actionMenuAnchor) {
+              setPhotoUploadModal({ appointment: actionMenuAnchor.appointment });
+              setActionMenuAnchor(null);
+            }
+          }}
+        >
+          <ListItemIcon>
+            <PhotoCameraIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Upload Photos</ListItemText>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            if (actionMenuAnchor) {
+              setPhotoGalleryModal({ appointment: actionMenuAnchor.appointment });
+              setActionMenuAnchor(null);
+            }
+          }}
+        >
+          <ListItemIcon>
+            <CollectionsIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>View Photos</ListItemText>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            if (actionMenuAnchor) {
+              setCancelDialog({ appointment: actionMenuAnchor.appointment });
+              setActionMenuAnchor(null);
+            }
+          }}
+          sx={{ color: 'error.main' }}
+        >
+          <ListItemIcon>
+            <CancelIcon fontSize="small" sx={{ color: 'error.main' }} />
+          </ListItemIcon>
+          <ListItemText>Cancel Appointment</ListItemText>
+        </MenuItem>
+      </Menu>
+
       <Snackbar
         open={snackbarOpen}
         autoHideDuration={5000}
@@ -1008,6 +1217,73 @@ const FrontDeskPage: React.FC = () => {
           ) : undefined
         }
       />
+
+      {photoUploadModal && (
+        <PhotoUploadModal
+          open={Boolean(photoUploadModal)}
+          onClose={() => setPhotoUploadModal(null)}
+          contactId={photoUploadModal.appointment.contactId}
+          contactName={photoUploadModal.appointment.contactName}
+          appointmentId={photoUploadModal.appointment.eventId}
+          onUploadComplete={() => {
+            loadAppointments();
+            // Optionally refresh gallery if open
+            if (photoGalleryModal) {
+              // Trigger reload by closing and reopening
+              const currentGallery = photoGalleryModal;
+              setPhotoGalleryModal(null);
+              setTimeout(() => setPhotoGalleryModal(currentGallery), 100);
+            }
+          }}
+        />
+      )}
+
+      {photoGalleryModal && (
+        <Dialog
+          open={Boolean(photoGalleryModal)}
+          onClose={() => setPhotoGalleryModal(null)}
+          fullWidth
+          maxWidth="lg"
+          aria-labelledby="photo-gallery-title"
+        >
+          <DialogTitle
+            id="photo-gallery-title"
+            sx={{
+              bgcolor: (theme) => theme.palette.primary.main,
+              color: (theme) => theme.palette.primary.contrastText
+            }}
+          >
+            <Typography variant="h6">Photo Gallery</Typography>
+            {photoGalleryModal.appointment.contactName && (
+              <Typography variant="body2" sx={{ opacity: 0.9, mt: 0.5 }}>
+                {photoGalleryModal.appointment.contactName}
+              </Typography>
+            )}
+          </DialogTitle>
+          <DialogContent sx={{ pt: 3 }}>
+            <PhotoGallery
+              contactId={photoGalleryModal.appointment.contactId}
+              contactName={photoGalleryModal.appointment.contactName}
+              onPhotoDeleted={() => {
+                loadAppointments();
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {addPetModal && (
+        <PetRecordModal
+          open={Boolean(addPetModal)}
+          onClose={() => setAddPetModal(null)}
+          contactId={addPetModal.contactId}
+          contactName={addPetModal.contactName}
+          onPetSaved={() => {
+            loadAppointments();
+            setAddPetModal(null);
+          }}
+        />
+      )}
     </Box>
   );
 };

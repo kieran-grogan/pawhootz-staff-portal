@@ -92,6 +92,18 @@ A secure, internal web portal that allows Champion Dog Products staff to authent
 ├── calendars.json
 ├── oauth.json
 ├── Procfile
+├── docs
+│   ├── API_CONTRACT.md
+│   ├── API_ENDPOINTS_MATRIX.md
+│   ├── ARCHITECTURE.md
+│   ├── GHL_API_REFERENCE.md
+│   ├── HANDOFF_INDUSTRY_EXPERT_REVIEW.md (⚠️ START HERE for industry expert review)
+│   ├── HANDOFF_PHOTO_UPLOAD.md (✅ Photo upload feature complete)
+│   ├── HANDOFF_PET_CRUD_CONFIG_CONSOLIDATION.md (⚠️ Pet CRUD & Config Consolidation - IN PROGRESS)
+│   ├── INTEGRATION_ROADMAP.md
+│   ├── UI_STANDARDS.md
+│   ├── WHITE_LABEL_AUDIT.md
+│   └── ghl-api-reference (cloned repo - official API specs)
 ├── components
 │   ├── StaffLogin.tsx
 │   ├── StaffLayout.tsx
@@ -122,7 +134,13 @@ A secure, internal web portal that allows Champion Dog Products staff to authent
 │   │   ├── ErrorBoundary.tsx
 │   │   ├── PetChips.tsx
 │   │   ├── StatusBadge.tsx
-│   │   └── TaskDrawer.tsx
+│   │   ├── TaskDrawer.tsx
+│   │   ├── ContactSearch.tsx
+│   │   ├── AppointmentBookingModal.tsx
+│   │   ├── RescheduleModal.tsx
+│   │   ├── CancelAppointmentDialog.tsx
+│   │   ├── PhotoUploadModal.tsx
+│   │   └── PhotoGallery.tsx
 │   ├── contexts
 │   │   └── StaffAuthContext.tsx
 │   ├── pages
@@ -168,6 +186,25 @@ _Status legend →_ **[ ] pending** · **[x] complete**
 | T-24 | `services/pet-icons.service.ts` | Pet data fetching and appointment-pet matching logic | [x] |
 | T-25 | `components/EventCard.tsx` | Enhanced appointment cards with pet icons integration | [x] |
 | T-26 | `components/PetProfileModal.tsx` | Enhanced pet profile modal with icon field filtering (show only "yes" values) | [x] |
+| T-27 | `services/staff-api.service.ts` | Added `createCalendarEvent()` function for appointment creation | [x] |
+| T-28 | `src/components/AppointmentBookingModal.tsx` | Multi-step appointment booking modal with customer search, calendar selection, and date/time picker | [x] |
+| T-29 | `src/pages/FrontDesk.tsx` | Integrated appointment booking modal with "New Appointment" button | [x] |
+| T-30 | `services/staff-api.service.ts` | Added `getAppointmentDetails()`, `updateAppointment()`, and `cancelAppointment()` functions | [x] |
+| T-31 | `src/components/RescheduleModal.tsx` | Appointment rescheduling modal with date/time picker and calendar selection | [x] |
+| T-32 | `src/components/CancelAppointmentDialog.tsx` | Appointment cancellation dialog with reason tracking and recurring appointment support | [x] |
+| T-33 | `src/pages/FrontDesk.tsx` | Added action menu (three-dot menu) to appointment cards for reschedule/cancel actions | [x] |
+| T-34 | `services/http.ts` | Updated interceptor to handle `/medias/` endpoints with API version 2021-07-28 and FormData requests | [x] |
+| T-35 | `services/staff-api.service.ts` | Added media upload functions: `uploadMediaFile()`, `getMediaFiles()`, `deleteMediaFile()` | [x] |
+| T-36 | `src/components/PhotoUploadModal.tsx` | Photo upload modal with drag-and-drop, preview, before/after toggle, captions, and progress tracking | [x] |
+| T-37 | `src/components/PhotoGallery.tsx` | Photo gallery component with grid view, lightbox, filters (Before/After, date), and delete/share actions | [x] |
+| T-38 | `src/pages/FrontDesk.tsx` | Integrated photo upload and gallery modals into appointment action menu | [x] |
+| T-39 | `docs/HANDOFF_PET_CRUD_CONFIG_CONSOLIDATION.md` | Tracking document for Pet CRUD implementation and configuration consolidation | [x] |
+| T-40 | `services/staff-api.service.ts` | Add pet CRUD functions: createPetRecord, updatePetRecord, deletePetRecord, createPetAssociation, deletePetAssociation | [ ] |
+| T-41 | `src/components/PetRecordModal.tsx` | Create/edit pet record modal component aligned with client portal patterns | [ ] |
+| T-42 | `src/components/PetProfileModal.tsx` | Enhance with Edit button to open PetRecordModal | [ ] |
+| T-43 | `src/pages/FrontDesk.tsx` | Add "Add Pet" button to appointment action menu | [ ] |
+| T-44 | `src/config/organization/` | Create unified configuration structure for white-label scalability | [ ] |
+| T-45 | `src/config/index.ts` | Config loader service that selects organization config based on ORG_ID env var | [ ] |
 
 > When a task is finished:
 > 1. **Move status** → `[x]`,  
@@ -193,13 +230,48 @@ _Status legend →_ **[ ] pending** · **[x] complete**
 ---
 
 ## 5. Next Steps
+
+### Immediate Priority: Pet CRUD & Configuration Consolidation
+1. **Pet CRUD Implementation**: Implement create, read, update, delete operations for pet records using `custom_objects.pets` schema (see `docs/HANDOFF_PET_CRUD_CONFIG_CONSOLIDATION.md`)
+2. **Pet Associations**: Link pets to contacts using `/associations/relations` endpoint
+3. **Configuration Consolidation**: Move all hardcoded IDs (field IDs, association IDs, calendar IDs) into unified config structure
+4. **White-Label Support**: Implement multi-organization configuration system for scalability
+
+### Future Enhancements
 1. **Pet Icon Schema Implementation**: Add icon fields to the pet custom object schema in GoHighLevel to match the Gingr system icons.
 2. **Field Mapping Configuration**: Update the pet-icons service with the actual field names once the icon fields are added to the pet schema.
 3. **Calendar View Integration**: Add pet icons to calendar appointment displays.
 4. **Testing & Validation**: Test the pet name extraction and matching logic with real appointment data.
 5. **Performance Optimization**: Implement proper caching and error handling for pet data fetching.
 
-## 6. Recent Updates
+## 6. Client Portal Analysis Summary
+
+**Migration Context**: Client portal migrated from custom contact fields (Pet #1-6) to pet records + associations.
+
+**Key Patterns Identified**:
+- **Pet Creation**: `POST /objects/custom_objects.pets/records` with `{ properties: petData, locationId }`
+- **Pet Association**: `POST /associations/relations` with `associationId`, `firstRecordId` (contact), `secondRecordId` (pet)
+- **Appointment Booking**: Uses calendar IDs from config, custom time frames (startTime/endTime), supports multiple pets
+- **Calendar Configs**: Stored in root-level `calendarconfig` and `calendargroupconfig` files (needs consolidation)
+- **Field IDs**: Hardcoded in services (needs consolidation)
+
+**Configuration Issues**:
+- Calendar configs scattered at root level (not scalable)
+- Field IDs hardcoded in multiple service files
+- Association IDs hardcoded
+- No organization-specific config loading mechanism
+
+**Reference**: See `docs/HANDOFF_PET_CRUD_CONFIG_CONSOLIDATION.md` for complete analysis and implementation plan.
+
+---
+
+## 7. Recent Updates
+- **Appointment Management Complete**: Fully implemented appointment creation, rescheduling, and cancellation features:
+  - **Appointment Creation**: Multi-step booking modal with customer search, calendar selection, date/time picker, and pet selection
+  - **Appointment Rescheduling**: Modal with pre-filled current appointment details, calendar switching, and duration adjustment
+  - **Appointment Cancellation**: Dialog with reason tracking, recurring appointment support, and 24-hour warning
+  - **Action Menu**: Three-dot menu on appointment cards for quick access to reschedule/cancel actions
+- **Contact Search**: Fully implemented with debounced search, recent searches, keyboard navigation, and smart search type detection
 - **Pet Profile Modal Enhancement**: Successfully implemented filtering for icon fields to only display those with "yes" values, significantly cleaning up the UI by hiding unnecessary "no" values.
 - **Bug Fix - Console Errors**: Fixed critical runtime errors causing blank redirect screens:
   - **Theme Configuration**: Enhanced MUI theme with complete palette structure to prevent `contrastText` undefined errors

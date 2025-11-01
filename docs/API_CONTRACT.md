@@ -147,3 +147,199 @@ Headers:
 ```
 
 These endpoints power optional follow-up tasks in the Front Desk workflow.
+
+## Calendars — Additional Endpoints
+
+### List all calendars
+```
+GET /calendars/
+Query:
+  locationId (string, required)
+  showDrafted (boolean, optional)
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `getCalendars()` in `services/staff-api.service.ts`
+
+### Get calendar by ID
+```
+GET /calendars/{calendarId}
+Query:
+  locationId (string, required)
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `getCalendarById()` in `services/staff-api.service.ts`
+
+### List calendar groups
+```
+GET /calendars/groups
+Query:
+  locationId (string, required)
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `getCalendarGroups()` in `services/staff-api.service.ts`
+
+### Get event by ID
+```
+GET /calendars/events/{eventId}
+Query:
+  locationId (string, required)
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: Used internally in `getPetDetailsFromContact()` to fetch event-specific notes.
+
+## Contacts — Additional Endpoints
+
+### Get contact by ID
+```
+GET /contacts/{contactId}
+Query:
+  locationId (string, required)
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `getContact()` in `services/staff-api.service.ts`
+
+**Response (trimmed)**
+```
+{
+  "contact": {
+    "id": "cnt_456",
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "john@example.com",
+    "phone": "+1234567890",
+    "customFields": [...]
+  }
+}
+```
+
+### Create contact task
+```
+POST /contacts/{contactId}/tasks
+Query:
+  locationId (string, required)
+Body:
+  {
+    "title": "Follow up call",
+    "body": "Call customer about appointment",
+    "description": "Call customer about appointment",
+    "dueDate": 1714070400000,
+    "assignedTo": ["usr_123"]
+  }
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-07-28
+```
+**Implementation**: `createContactTask()` in `services/staff-api.service.ts`
+
+## Conversations — Messaging
+
+### Send SMS message
+```
+POST /conversations/messages
+Body:
+  {
+    "type": "SMS",
+    "contactId": "cnt_456",
+    "message": "Your appointment is confirmed"
+  }
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `sendSmsToContact()` in `services/staff-api.service.ts`
+
+### Send email message
+```
+POST /conversations/messages
+Body:
+  {
+    "type": "Email",
+    "contactId": "cnt_456",
+    "subject": "Appointment Confirmation",
+    "html": "<p>Your appointment is confirmed</p>",
+    "emailFrom": "noreply@example.com" (optional),
+    "emailCc": ["cc@example.com"] (optional),
+    "emailBcc": ["bcc@example.com"] (optional)
+  }
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `sendEmailToContact()` in `services/staff-api.service.ts`
+
+## Custom Objects — Pet Records
+
+### Get pet record by ID
+```
+GET /objects/custom_objects.pets/records/{petId}
+Query:
+  locationId (string, required)
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `getPetRecord()` and `fetchPetRecord()` in `services/staff-api.service.ts`
+
+**Response (trimmed)**
+```
+{
+  "record": {
+    "id": "pet_789",
+    "properties": {
+      "name": "Luna",
+      "breed": "Goldendoodle",
+      "notes": "Prefers warm water"
+    }
+  }
+}
+```
+
+### Get pets for contact
+**Implementation**: `getPetsForContact()` - Combines `getContactPetAssociations()` and `fetchPetRecord()` to retrieve all pet records associated with a contact.
+
+## Location
+
+### Get location by ID
+```
+GET /locations/{locationId}
+Headers:
+  Authorization: Bearer <token>
+  Version: 2021-04-15
+```
+**Implementation**: `getLocation()` in `services/staff-api.service.ts`
+
+**Response (trimmed)**
+```
+{
+  "location": {
+    "id": "loc_123",
+    "name": "Champion Dog Products",
+    "address": "123 Main St",
+    ...
+  }
+}
+```
+
+## Helper Functions
+
+### Get User ID
+**Implementation**: `getUserId()` - Extracts user ID from stored tokens.
+
+### Get Pet Details from Contact
+**Implementation**: `getPetDetailsFromContact()` - Complex function that:
+1. Fetches contact details
+2. Extracts pet information from custom fields
+3. Optionally fetches event-specific notes
+4. Returns normalized pet data with booking information
+
+This function handles both currently booked pets and standard pet slots, mapping custom field IDs to pet properties.

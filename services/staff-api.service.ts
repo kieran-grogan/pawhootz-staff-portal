@@ -1,6 +1,7 @@
 import api from './http';
 import { getLocationId, getTokens } from './oauth.service';
 import { CustomFieldValue } from '@/types/api.types';
+import config from '@/config';
 
 export type Pet = {
   id: string;
@@ -45,7 +46,7 @@ interface EventsPayload {
   events: LeadConnectorEvent[];
 }
 
-const CONTACT_PET_ASSOCIATION_ID = '67ec210e35f5b25402d79de4';
+// CONTACT_PET_ASSOCIATION_ID is now loaded from config
 
 const toEventsPayload = (data: unknown): EventsPayload => {
   if (typeof data === 'object' && data !== null && 'events' in data) {
@@ -1128,7 +1129,7 @@ export const getContactPetAssociations = async (
   const axiosInstance = getAuthenticatedAxios();
 
   const { locationId, associationId } = options;
-  const associationIds = associationId ?? CONTACT_PET_ASSOCIATION_ID;
+  const associationIds = associationId ?? config.contactPetAssociationId;
 
   const response = await axiosInstance.get(`/associations/relations/${contactId}`, {
     params: {
@@ -1229,5 +1230,1262 @@ export const getPetsForContact = async (contactId: string): Promise<PetRecord[]>
 
   const records = await Promise.all(petIds.map((id) => fetchPetRecord(id)));
   return records.filter((record): record is PetRecord => Boolean(record));
+};
+
+export interface ContactSearchOptions {
+  name?: string;
+  email?: string;
+  phone?: string;
+  tags?: string[];
+  limit?: number;
+  skip?: number;
+}
+
+export interface ContactSearchResult {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  tags?: string[];
+  source?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ContactSearchResponse {
+  contacts: ContactSearchResult[];
+  total?: number;
+}
+
+/**
+ * Search for contacts by name, email, phone, or tags
+ * Uses API version 2021-07-28 (handled by http.ts interceptor)
+ */
+export const searchContacts = async (options: ContactSearchOptions): Promise<ContactSearchResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    // Build request body according to official API documentation
+    // Reference: https://doc.clickup.com/8631005/d/h/87cpx-158396/6e629989abe7fad
+    const requestBody: Record<string, unknown> = {
+      locationId,
+      pageLimit: options.limit ?? 20,
+      page: options.skip ? Math.floor(options.skip / (options.limit ?? 20)) + 1 : 1
+    };
+
+    // Determine search type and build query/filters
+    // The API supports a general "query" parameter for searching across searchable fields
+    // OR specific filters for targeted searches
+    
+    if (options.name) {
+      // Use query parameter for name search (searches across searchable fields)
+      requestBody.query = options.name;
+    } else if (options.email) {
+      // For email, we can use query or filters
+      // Using query for simplicity (searches across searchable fields including email)
+      requestBody.query = options.email;
+    } else if (options.phone) {
+      // Remove formatting characters for phone search
+      const cleanPhone = options.phone.replace(/[\s\-\(\)]/g, '');
+      // Use query parameter (phone is searchable)
+      requestBody.query = cleanPhone;
+    }
+
+    // For tags, we need to use filters array
+    if (options.tags && options.tags.length > 0) {
+      requestBody.filters = [
+        {
+          field: 'tags',
+          operator: 'contains',
+          value: options.tags[0] // API supports single tag in contains, or use eq for exact match
+        }
+      ];
+    }
+
+    const response = await axiosInstance.post(
+      '/contacts/search',
+      requestBody
+    );
+
+    // Normalize response - API may return contacts array directly or wrapped
+    const contacts = Array.isArray(response.data?.contacts)
+      ? response.data.contacts
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    return {
+      contacts: contacts.map((contact: unknown) => {
+        const c = contact as Record<string, unknown>;
+        return {
+          id: typeof c.id === 'string' ? c.id : '',
+          firstName: typeof c.firstName === 'string' ? c.firstName : undefined,
+          lastName: typeof c.lastName === 'string' ? c.lastName : undefined,
+          name: typeof c.name === 'string' ? c.name : undefined,
+          email: typeof c.email === 'string' ? c.email : undefined,
+          phone: typeof c.phone === 'string' ? c.phone : undefined,
+          tags: Array.isArray(c.tags) ? c.tags as string[] : undefined,
+          source: typeof c.source === 'string' ? c.source : undefined,
+          createdAt: typeof c.createdAt === 'string' ? c.createdAt : undefined,
+          updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : undefined
+        };
+      }),
+      total: typeof response.data?.total === 'number' ? response.data.total : undefined
+    };
+  } catch (error: any) {
+    console.error('Error searching contacts:', error);
+    
+    // Log detailed error information for debugging
+    if (error.response) {
+      console.error('API Error Response:', {
+        status: error.response.status,
+        statusText: error.response.statusText,
+        data: error.response.data,
+        headers: error.response.headers
+      });
+    }
+    
+    // Provide more helpful error message
+    if (error.response?.status === 422) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid request format. Please check the search parameters.';
+      throw new Error(`Contact search failed: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+export interface CreateCalendarEventOptions {
+  calendarId: string;
+  contactId: string;
+  startTime: Date | string | number; // Accept Date object, ISO string, or timestamp
+  endTime?: Date | string | number; // Optional - will default to startTime + 1 hour if not provided
+  title?: string;
+  description?: string;
+  assignedUserId?: string;
+  address?: string;
+  appointmentStatus?: 'new' | 'confirmed' | 'cancelled' | 'showed' | 'noshow' | 'invalid';
+  toNotify?: boolean;
+  ignoreDateRange?: boolean;
+  ignoreFreeSlotValidation?: boolean;
+}
+
+export interface CalendarEventResponse {
+  id: string;
+  calendarId: string;
+  locationId: string;
+  contactId: string;
+  startTime: string;
+  endTime?: string;
+  title?: string;
+  description?: string;
+  appointmentStatus?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Create a new calendar event/appointment
+ * Uses API version 2021-04-15 (default)
+ * Endpoint: POST /calendars/events/appointments
+ */
+export const createCalendarEvent = async (options: CreateCalendarEventOptions): Promise<CalendarEventResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!options.calendarId) {
+    throw new Error('Calendar ID is required');
+  }
+
+  if (!options.contactId) {
+    throw new Error('Contact ID is required');
+  }
+
+  // Convert startTime to ISO 8601 string
+  let startTimeISO: string;
+  if (options.startTime instanceof Date) {
+    startTimeISO = options.startTime.toISOString();
+  } else if (typeof options.startTime === 'number') {
+    startTimeISO = new Date(options.startTime).toISOString();
+  } else if (typeof options.startTime === 'string') {
+    // If it's already an ISO string, use it; otherwise try to parse
+    startTimeISO = options.startTime.includes('T') ? options.startTime : new Date(options.startTime).toISOString();
+  } else {
+    throw new Error('Invalid startTime format');
+  }
+
+  // Convert endTime to ISO 8601 string (optional)
+  let endTimeISO: string | undefined;
+  if (options.endTime) {
+    if (options.endTime instanceof Date) {
+      endTimeISO = options.endTime.toISOString();
+    } else if (typeof options.endTime === 'number') {
+      endTimeISO = new Date(options.endTime).toISOString();
+    } else if (typeof options.endTime === 'string') {
+      endTimeISO = options.endTime.includes('T') ? options.endTime : new Date(options.endTime).toISOString();
+    }
+  } else {
+    // Default to 1 hour after startTime if not provided
+    const startDate = new Date(startTimeISO);
+    startDate.setHours(startDate.getHours() + 1);
+    endTimeISO = startDate.toISOString();
+  }
+
+  try {
+    const requestBody: Record<string, unknown> = {
+      calendarId: options.calendarId,
+      locationId: locationId,
+      contactId: options.contactId,
+      startTime: startTimeISO
+    };
+
+    // Add optional fields
+    if (endTimeISO) {
+      requestBody.endTime = endTimeISO;
+    }
+
+    if (options.title) {
+      requestBody.title = options.title;
+    }
+
+    if (options.description) {
+      requestBody.description = options.description;
+    }
+
+    if (options.assignedUserId) {
+      requestBody.assignedUserId = options.assignedUserId;
+    }
+
+    if (options.address) {
+      requestBody.address = options.address;
+    }
+
+    if (options.appointmentStatus) {
+      requestBody.appointmentStatus = options.appointmentStatus;
+    }
+
+    if (options.toNotify !== undefined) {
+      requestBody.toNotify = options.toNotify;
+    }
+
+    if (options.ignoreDateRange !== undefined) {
+      requestBody.ignoreDateRange = options.ignoreDateRange;
+    }
+
+    if (options.ignoreFreeSlotValidation !== undefined) {
+      requestBody.ignoreFreeSlotValidation = options.ignoreFreeSlotValidation;
+    }
+
+    const response = await axiosInstance.post('/calendars/events/appointments', requestBody);
+
+    // Normalize response
+    const responseData = response.data?.appointment ?? response.data;
+    
+    return {
+      id: responseData?.id ?? responseData?._id ?? '',
+      calendarId: responseData?.calendarId ?? options.calendarId,
+      locationId: responseData?.locationId ?? locationId,
+      contactId: responseData?.contactId ?? options.contactId,
+      startTime: responseData?.startTime ?? startTimeISO,
+      endTime: responseData?.endTime ?? endTimeISO,
+      title: responseData?.title ?? options.title,
+      description: responseData?.description ?? options.description,
+      appointmentStatus: responseData?.appointmentStatus ?? options.appointmentStatus ?? 'confirmed',
+      ...responseData
+    };
+  } catch (error: any) {
+    console.error('Error creating calendar event:', error);
+    
+    // Provide more helpful error message
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid request. Please check the appointment details.';
+      throw new Error(`Failed to create appointment: ${errorMessage}`);
+    }
+    
+    if (error.response?.status === 422) {
+      const errorMessage = error.response?.data?.message || 
+                          'Validation error. Please check all required fields are provided.';
+      throw new Error(`Failed to create appointment: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+export interface UpdateAppointmentOptions {
+  eventId: string;
+  calendarId?: string;
+  startTime?: Date | string | number;
+  endTime?: Date | string | number;
+  title?: string;
+  description?: string;
+  assignedUserId?: string;
+  address?: string;
+  appointmentStatus?: 'new' | 'confirmed' | 'cancelled' | 'showed' | 'noshow' | 'invalid';
+  toNotify?: boolean;
+  ignoreDateRange?: boolean;
+  ignoreFreeSlotValidation?: boolean;
+}
+
+export interface CancelAppointmentOptions {
+  eventId: string;
+  all?: boolean; // Delete all recurring instances
+  following?: boolean; // Delete this and following instances
+}
+
+/**
+ * Get appointment details by event ID
+ * Uses API version 2021-04-15 (default)
+ * Endpoint: GET /calendars/events/appointments/{eventId}
+ */
+export const getAppointmentDetails = async (eventId: string): Promise<CalendarEventResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!eventId) {
+    throw new Error('Event ID is required');
+  }
+
+  try {
+    const response = await axiosInstance.get(`/calendars/events/appointments/${eventId}`, {
+      params: {
+        locationId: locationId
+      }
+    });
+
+    const responseData = response.data?.appointment ?? response.data?.event ?? response.data;
+    
+    return {
+      id: responseData?.id ?? responseData?._id ?? eventId,
+      calendarId: responseData?.calendarId ?? '',
+      locationId: responseData?.locationId ?? locationId,
+      contactId: responseData?.contactId ?? '',
+      startTime: responseData?.startTime ?? '',
+      endTime: responseData?.endTime,
+      title: responseData?.title,
+      description: responseData?.description,
+      appointmentStatus: responseData?.appointmentStatus,
+      ...responseData
+    };
+  } catch (error: any) {
+    console.error('Error fetching appointment details:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Appointment not found');
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Update an existing appointment
+ * Uses API version 2021-04-15 (default)
+ * Endpoint: PUT /calendars/events/appointments/{eventId}
+ */
+export const updateAppointment = async (options: UpdateAppointmentOptions): Promise<CalendarEventResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!options.eventId) {
+    throw new Error('Event ID is required');
+  }
+
+  try {
+    const requestBody: Record<string, unknown> = {};
+
+    // Convert startTime to ISO 8601 string if provided
+    if (options.startTime) {
+      let startTimeISO: string;
+      if (options.startTime instanceof Date) {
+        startTimeISO = options.startTime.toISOString();
+      } else if (typeof options.startTime === 'number') {
+        startTimeISO = new Date(options.startTime).toISOString();
+      } else if (typeof options.startTime === 'string') {
+        startTimeISO = options.startTime.includes('T') ? options.startTime : new Date(options.startTime).toISOString();
+      } else {
+        throw new Error('Invalid startTime format');
+      }
+      requestBody.startTime = startTimeISO;
+    }
+
+    // Convert endTime to ISO 8601 string if provided
+    if (options.endTime) {
+      let endTimeISO: string;
+      if (options.endTime instanceof Date) {
+        endTimeISO = options.endTime.toISOString();
+      } else if (typeof options.endTime === 'number') {
+        endTimeISO = new Date(options.endTime).toISOString();
+      } else if (typeof options.endTime === 'string') {
+        endTimeISO = options.endTime.includes('T') ? options.endTime : new Date(options.endTime).toISOString();
+      } else {
+        throw new Error('Invalid endTime format');
+      }
+      requestBody.endTime = endTimeISO;
+    }
+
+    // Add optional fields
+    if (options.calendarId) {
+      requestBody.calendarId = options.calendarId;
+    }
+
+    if (options.title) {
+      requestBody.title = options.title;
+    }
+
+    if (options.description !== undefined) {
+      requestBody.description = options.description;
+    }
+
+    if (options.assignedUserId) {
+      requestBody.assignedUserId = options.assignedUserId;
+    }
+
+    if (options.address) {
+      requestBody.address = options.address;
+    }
+
+    if (options.appointmentStatus) {
+      requestBody.appointmentStatus = options.appointmentStatus;
+    }
+
+    if (options.toNotify !== undefined) {
+      requestBody.toNotify = options.toNotify;
+    }
+
+    if (options.ignoreDateRange !== undefined) {
+      requestBody.ignoreDateRange = options.ignoreDateRange;
+    }
+
+    if (options.ignoreFreeSlotValidation !== undefined) {
+      requestBody.ignoreFreeSlotValidation = options.ignoreFreeSlotValidation;
+    }
+
+    const response = await axiosInstance.put(
+      `/calendars/events/appointments/${options.eventId}`,
+      requestBody,
+      {
+        params: {
+          locationId: locationId
+        }
+      }
+    );
+
+    const responseData = response.data?.appointment ?? response.data;
+    
+    return {
+      id: responseData?.id ?? responseData?._id ?? options.eventId,
+      calendarId: responseData?.calendarId ?? options.calendarId ?? '',
+      locationId: responseData?.locationId ?? locationId,
+      contactId: responseData?.contactId ?? '',
+      startTime: responseData?.startTime ?? (options.startTime instanceof Date ? options.startTime.toISOString() : String(options.startTime)),
+      endTime: responseData?.endTime ?? (options.endTime ? (options.endTime instanceof Date ? options.endTime.toISOString() : String(options.endTime)) : undefined),
+      title: responseData?.title ?? options.title,
+      description: responseData?.description ?? options.description,
+      appointmentStatus: responseData?.appointmentStatus ?? options.appointmentStatus,
+      ...responseData
+    };
+  } catch (error: any) {
+    console.error('Error updating appointment:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid request. Please check the appointment details.';
+      throw new Error(`Failed to update appointment: ${errorMessage}`);
+    }
+    
+    if (error.response?.status === 404) {
+      throw new Error('Appointment not found');
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Cancel/delete an appointment
+ * Uses API version 2021-04-15 (default)
+ * Endpoint: DELETE /calendars/events/appointments/{eventId}
+ */
+export const cancelAppointment = async (options: CancelAppointmentOptions): Promise<{ succeeded: boolean }> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!options.eventId) {
+    throw new Error('Event ID is required');
+  }
+
+  try {
+    const requestBody: Record<string, unknown> = {};
+
+    if (options.all !== undefined) {
+      requestBody.all = options.all;
+    }
+
+    if (options.following !== undefined) {
+      requestBody.following = options.following;
+    }
+
+    // For DELETE with body, we need to use a workaround since axios.delete doesn't support data directly
+    const response = await axiosInstance.request({
+      method: 'DELETE',
+      url: `/calendars/events/appointments/${options.eventId}`,
+      params: {
+        locationId: locationId
+      },
+      data: requestBody
+    });
+
+    const responseData = response.data;
+    
+    return {
+      succeeded: responseData?.succeeded ?? true
+    };
+  } catch (error: any) {
+    console.error('Error canceling appointment:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Appointment not found');
+    }
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Failed to cancel appointment.';
+      throw new Error(`Failed to cancel appointment: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+// ============================================================================
+// Media/Photo Upload Functions
+// ============================================================================
+
+export interface UploadMediaFileOptions {
+  name?: string;
+  parentId?: string;
+  hosted?: boolean;
+  fileUrl?: string;
+}
+
+export interface UploadMediaFileResponse {
+  fileId: string;
+  url: string;
+}
+
+export interface MediaFile {
+  id?: string;
+  _id?: string;
+  name?: string;
+  url?: string;
+  path?: string;
+  altId?: string;
+  altType?: string;
+  parentId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface GetMediaFilesOptions {
+  parentId?: string;
+  limit?: number;
+  offset?: number;
+  query?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export interface GetMediaFilesResponse {
+  files: MediaFile[];
+}
+
+const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB in bytes
+
+/**
+ * Upload a media file to the GHL media library
+ * Uses API version 2021-07-28
+ * Endpoint: POST /medias/upload-file
+ * Content-Type: multipart/form-data
+ * 
+ * @param file File to upload (max 25 MB)
+ * @param options Optional upload options
+ * @returns Uploaded file details
+ */
+export const uploadMediaFile = async (
+  file: File,
+  options?: UploadMediaFileOptions
+): Promise<UploadMediaFileResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  // Validate file size
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error(`File size exceeds 25 MB limit. File size: ${(file.size / 1024 / 1024).toFixed(2)} MB`);
+  }
+
+  // Validate file type (images only)
+  const validImageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+  if (!validImageTypes.includes(file.type)) {
+    throw new Error(`Invalid file type. Only image files are allowed. Received: ${file.type}`);
+  }
+
+  try {
+    // Create FormData for multipart/form-data request
+    const formData = new FormData();
+    formData.append('file', file);
+
+    if (options?.name) {
+      formData.append('name', options.name);
+    }
+
+    if (options?.parentId) {
+      formData.append('parentId', options.parentId);
+    }
+
+    if (options?.hosted !== undefined) {
+      formData.append('hosted', String(options.hosted));
+    }
+
+    if (options?.fileUrl) {
+      formData.append('fileUrl', options.fileUrl);
+    }
+
+    // Note: Do NOT manually set Content-Type header - browser sets it with boundary
+    // The http.ts interceptor will handle removing Content-Type for FormData
+    const response = await axiosInstance.post('/medias/upload-file', formData);
+
+    const responseData = response.data;
+    
+    return {
+      fileId: responseData?.fileId ?? responseData?.id ?? '',
+      url: responseData?.url ?? ''
+    };
+  } catch (error: any) {
+    console.error('Error uploading media file:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid file or request format.';
+      throw new Error(`Failed to upload file: ${errorMessage}`);
+    }
+    
+    if (error.response?.status === 413) {
+      throw new Error('File size exceeds the maximum allowed size (25 MB).');
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Get list of media files from the GHL media library
+ * Uses API version 2021-07-28
+ * Endpoint: GET /medias/files
+ * 
+ * @param options Query options for filtering and pagination
+ * @returns List of media files
+ */
+export const getMediaFiles = async (options?: GetMediaFilesOptions): Promise<GetMediaFilesResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    const params: Record<string, string> = {
+      altId: locationId,
+      altType: 'location',
+      type: 'file',
+      sortBy: options?.sortBy ?? 'createdAt',
+      sortOrder: options?.sortOrder ?? 'desc'
+    };
+
+    if (options?.parentId) {
+      params.parentId = options.parentId;
+    }
+
+    if (options?.limit !== undefined) {
+      params.limit = String(options.limit);
+    }
+
+    if (options?.offset !== undefined) {
+      params.offset = String(options.offset);
+    }
+
+    if (options?.query) {
+      params.query = options.query;
+    }
+
+    const response = await axiosInstance.get('/medias/files', { params });
+
+    const files = Array.isArray(response.data?.files)
+      ? response.data.files
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    return {
+      files: files.map((file: unknown) => {
+        const f = file as Record<string, unknown>;
+        return {
+          id: typeof f.id === 'string' ? f.id : typeof f._id === 'string' ? f._id : '',
+          _id: typeof f._id === 'string' ? f._id : typeof f.id === 'string' ? f.id : '',
+          name: typeof f.name === 'string' ? f.name : undefined,
+          url: typeof f.url === 'string' ? f.url : undefined,
+          path: typeof f.path === 'string' ? f.path : undefined,
+          altId: typeof f.altId === 'string' ? f.altId : undefined,
+          altType: typeof f.altType === 'string' ? f.altType : undefined,
+          parentId: typeof f.parentId === 'string' ? f.parentId : undefined,
+          createdAt: typeof f.createdAt === 'string' ? f.createdAt : undefined,
+          updatedAt: typeof f.updatedAt === 'string' ? f.updatedAt : undefined,
+          ...f
+        } as MediaFile;
+      })
+    };
+  } catch (error: any) {
+    console.error('Error fetching media files:', error);
+    
+    if (error.response?.status === 404) {
+      return { files: [] };
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Delete a media file from the GHL media library
+ * Uses API version 2021-07-28
+ * Endpoint: DELETE /medias/{id}
+ * 
+ * @param mediaId ID of the media file to delete
+ * @returns Success status
+ */
+export const deleteMediaFile = async (mediaId: string): Promise<{ succeeded: boolean }> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!mediaId) {
+    throw new Error('Media ID is required');
+  }
+
+  try {
+    const response = await axiosInstance.delete(`/medias/${mediaId}`, {
+      params: {
+        altType: 'location',
+        altId: locationId
+      }
+    });
+
+    return {
+      succeeded: response.status === 200 || response.status === 204
+    };
+  } catch (error: any) {
+    console.error('Error deleting media file:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Media file not found');
+    }
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Failed to delete media file.';
+      throw new Error(`Failed to delete media file: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+// ============================================================================
+// Pet Record CRUD Functions
+// ============================================================================
+
+export interface PetRecordData {
+  name: string; // Required
+  breed?: string;
+  size?: 'Small (Under 25 LBS)' | 'Medium (26-50 LBS)' | 'Large (51-100 LBS)' | 'Extra Large (Over 100 LBS)';
+  hairLength?: 'short' | 'medium' | 'long';
+  hairThickness?: 'light' | 'medium' | 'heavy';
+  notes?: string;
+  time?: string;
+  boardedPreviously?: 'yes' | 'no';
+  profilePicture?: string; // fileId from media upload
+  [key: string]: unknown; // Allow additional properties
+}
+
+export interface CreatePetRecordResponse {
+  record: {
+    id: string;
+    properties: PetRecordData;
+    createdAt: string;
+    updatedAt: string;
+  };
+}
+
+export interface GetPetRecordResponse {
+  record: {
+    id: string;
+    properties: PetRecordData;
+    createdAt: string;
+    updatedAt: string;
+  };
+}
+
+export interface AssociationRelation {
+  id: string;
+  associationId: string;
+  firstRecordId: string;
+  secondRecordId: string;
+  locationId: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface GetAssociatedPetsResponse {
+  relations: AssociationRelation[];
+}
+
+/**
+ * Create a new pet record
+ * Uses API version 2021-07-28
+ * Endpoint: POST /objects/custom_objects.pets/records
+ */
+export const createPetRecord = async (
+  petData: PetRecordData,
+  locationId?: string
+): Promise<CreatePetRecordResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!petData.name || !petData.name.trim()) {
+    throw new Error('Pet name is required');
+  }
+
+  try {
+    const requestBody = {
+      properties: petData,
+      locationId: resolvedLocationId
+    };
+
+    const response = await axiosInstance.post('/objects/custom_objects.pets/records', requestBody);
+
+    const responseData = response.data?.record ?? response.data;
+    
+    return {
+      record: {
+        id: responseData?.id ?? responseData?._id ?? '',
+        properties: responseData?.properties ?? petData,
+        createdAt: responseData?.createdAt ?? new Date().toISOString(),
+        updatedAt: responseData?.updatedAt ?? new Date().toISOString()
+      }
+    };
+  } catch (error: any) {
+    console.error('Error creating pet record:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid pet data. Please check all required fields.';
+      throw new Error(`Failed to create pet record: ${errorMessage}`);
+    }
+    
+    if (error.response?.status === 422) {
+      const errorMessage = error.response?.data?.message || 
+                          'Validation error. Please check all required fields are provided.';
+      throw new Error(`Failed to create pet record: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Update an existing pet record
+ * Uses API version 2021-07-28
+ * Endpoint: PUT /objects/custom_objects.pets/records/{recordId}
+ */
+export const updatePetRecord = async (
+  recordId: string,
+  petData: Partial<PetRecordData>,
+  locationId?: string
+): Promise<CreatePetRecordResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!recordId) {
+    throw new Error('Pet record ID is required');
+  }
+
+  try {
+    const requestBody = {
+      properties: petData
+    };
+
+    const response = await axiosInstance.put(
+      `/objects/custom_objects.pets/records/${recordId}`,
+      requestBody,
+      {
+        params: {
+          locationId: resolvedLocationId
+        }
+      }
+    );
+
+    const responseData = response.data?.record ?? response.data;
+    
+    return {
+      record: {
+        id: responseData?.id ?? responseData?._id ?? recordId,
+        properties: responseData?.properties ?? petData as PetRecordData,
+        createdAt: responseData?.createdAt ?? new Date().toISOString(),
+        updatedAt: responseData?.updatedAt ?? new Date().toISOString()
+      }
+    };
+  } catch (error: any) {
+    console.error('Error updating pet record:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Pet record not found');
+    }
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid pet data. Please check all fields.';
+      throw new Error(`Failed to update pet record: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Delete a pet record
+ * Uses API version 2021-07-28
+ * Endpoint: DELETE /objects/custom_objects.pets/records/{recordId}
+ */
+export const deletePetRecord = async (
+  recordId: string,
+  locationId?: string
+): Promise<{ succeeded: boolean }> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!recordId) {
+    throw new Error('Pet record ID is required');
+  }
+
+  try {
+    await axiosInstance.delete(`/objects/custom_objects.pets/records/${recordId}`, {
+      params: {
+        locationId: resolvedLocationId
+      }
+    });
+
+    return { succeeded: true };
+  } catch (error: any) {
+    console.error('Error deleting pet record:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Pet record not found');
+    }
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Failed to delete pet record.';
+      throw new Error(`Failed to delete pet record: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Get a pet record by ID
+ * Uses API version 2021-07-28
+ * Endpoint: GET /objects/custom_objects.pets/records/{recordId}
+ */
+export const getPetRecordById = async (
+  recordId: string,
+  locationId?: string
+): Promise<GetPetRecordResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!recordId) {
+    throw new Error('Pet record ID is required');
+  }
+
+  try {
+    const response = await axiosInstance.get(`/objects/custom_objects.pets/records/${recordId}`, {
+      params: {
+        locationId: resolvedLocationId
+      }
+    });
+
+    const responseData = response.data?.record ?? response.data;
+    
+    if (!responseData) {
+      throw new Error('Pet record not found');
+    }
+
+    return {
+      record: {
+        id: responseData?.id ?? responseData?._id ?? recordId,
+        properties: responseData?.properties ?? {},
+        createdAt: responseData?.createdAt ?? new Date().toISOString(),
+        updatedAt: responseData?.updatedAt ?? new Date().toISOString()
+      }
+    };
+  } catch (error: any) {
+    console.error('Error fetching pet record:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Pet record not found');
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Create a pet association linking a contact to a pet
+ * Uses API version 2021-07-28
+ * Endpoint: POST /associations/relations
+ */
+export const createPetAssociation = async (
+  contactId: string,
+  petRecordId: string,
+  associationId: string,
+  locationId?: string
+): Promise<AssociationRelation> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!contactId) {
+    throw new Error('Contact ID is required');
+  }
+
+  if (!petRecordId) {
+    throw new Error('Pet record ID is required');
+  }
+
+  if (!associationId) {
+    throw new Error('Association ID is required');
+  }
+
+  try {
+    const requestBody = {
+      associationId: associationId,
+      firstRecordId: contactId,
+      secondRecordId: petRecordId,
+      locationId: resolvedLocationId
+    };
+
+    const response = await axiosInstance.post('/associations/relations', requestBody);
+
+    const responseData = response.data?.relation ?? response.data;
+    
+    return {
+      id: responseData?.id ?? responseData?._id ?? '',
+      associationId: responseData?.associationId ?? associationId,
+      firstRecordId: responseData?.firstRecordId ?? contactId,
+      secondRecordId: responseData?.secondRecordId ?? petRecordId,
+      locationId: responseData?.locationId ?? resolvedLocationId,
+      createdAt: responseData?.createdAt,
+      updatedAt: responseData?.updatedAt
+    };
+  } catch (error: any) {
+    console.error('Error creating pet association:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid association data.';
+      throw new Error(`Failed to create pet association: ${errorMessage}`);
+    }
+    
+    if (error.response?.status === 422) {
+      const errorMessage = error.response?.data?.message || 
+                          'Validation error. Please check all required fields.';
+      throw new Error(`Failed to create pet association: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Delete a pet association
+ * Uses API version 2021-07-28
+ * Endpoint: DELETE /associations/relations/{relationId}
+ */
+export const deletePetAssociation = async (
+  relationId: string,
+  locationId?: string
+): Promise<{ succeeded: boolean }> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!relationId) {
+    throw new Error('Relation ID is required');
+  }
+
+  try {
+    await axiosInstance.delete(`/associations/relations/${relationId}`, {
+      params: {
+        locationId: resolvedLocationId
+      }
+    });
+
+    return { succeeded: true };
+  } catch (error: any) {
+    console.error('Error deleting pet association:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Pet association not found');
+    }
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Failed to delete pet association.';
+      throw new Error(`Failed to delete pet association: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Get all pets associated with a contact
+ * Uses API version 2021-07-28
+ * Endpoint: GET /associations/relations/{contactId}
+ */
+export const getAssociatedPets = async (
+  contactId: string,
+  associationId: string,
+  locationId?: string
+): Promise<GetAssociatedPetsResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!contactId) {
+    throw new Error('Contact ID is required');
+  }
+
+  if (!associationId) {
+    throw new Error('Association ID is required');
+  }
+
+  try {
+    const response = await axiosInstance.get(`/associations/relations/${contactId}`, {
+      params: {
+        locationId: resolvedLocationId,
+        associationIds: associationId
+      }
+    });
+
+    const relations = Array.isArray(response.data?.relations)
+      ? response.data.relations
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    return {
+      relations: relations.map((relation: unknown) => {
+        const r = relation as Record<string, unknown>;
+        return {
+          id: typeof r.id === 'string' ? r.id : typeof r._id === 'string' ? r._id : '',
+          associationId: typeof r.associationId === 'string' ? r.associationId : associationId,
+          firstRecordId: typeof r.firstRecordId === 'string' ? r.firstRecordId : '',
+          secondRecordId: typeof r.secondRecordId === 'string' ? r.secondRecordId : '',
+          locationId: typeof r.locationId === 'string' ? r.locationId : resolvedLocationId,
+          createdAt: typeof r.createdAt === 'string' ? r.createdAt : undefined,
+          updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : undefined
+        } as AssociationRelation;
+      })
+    };
+  } catch (error: any) {
+    console.error('Error fetching associated pets:', error);
+    
+    if (error.response?.status === 404) {
+      return { relations: [] };
+    }
+    
+    throw error;
+  }
 };
 

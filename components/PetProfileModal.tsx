@@ -19,7 +19,11 @@ import {
   List,
   ListItem,
   ListItemText,
-  ListItemIcon
+  ListItemIcon,
+  Dialog as ConfirmDialog,
+  DialogTitle as ConfirmDialogTitle,
+  DialogContent as ConfirmDialogContent,
+  DialogActions as ConfirmDialogActions
 } from '@mui/material';
 import { useTheme, alpha, lighten, darken } from '@mui/material/styles';
 import PetsIcon from '@mui/icons-material/Pets';
@@ -29,7 +33,19 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import MedicationIcon from '@mui/icons-material/Medication';
-import { getPetsForContact } from '@/services/staff-api.service';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import { 
+  getPetsForContact,
+  getPetRecordById,
+  deletePetRecord,
+  deletePetAssociation,
+  getAssociatedPets,
+  PetRecordData
+} from '@/services/staff-api.service';
+import PetRecordModal from '@/components/PetRecordModal';
+import { getLocationId } from '@/services/oauth.service';
+import config from '@/config';
 
 // Helper function to format snake_case keys into readable labels
 const formatKey = (key: string): string => {
@@ -85,6 +101,10 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [pets, setPets] = useState<PetRecord[]>([]); // Use PetRecord type
   const [selectedTab, setSelectedTab] = useState<number>(0);
+  const [editModalOpen, setEditModalOpen] = useState<boolean>(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState<boolean>(false);
+  const [deleting, setDeleting] = useState<boolean>(false);
+  const [petRelations, setPetRelations] = useState<Array<{ petId: string; relationId: string }>>([]);
 
   useEffect(() => {
     if (open && contactId) {
@@ -98,6 +118,27 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
           // Use the correct function
           const fetchedPets = await getPetsForContact(contactId);
           setPets(fetchedPets);
+          
+          // Also fetch relations to get relation IDs for deletion
+          if (fetchedPets.length > 0 && locationId) {
+            try {
+              const associationId = config.contactPetAssociationId;
+              const relationsResponse = await getAssociatedPets(contactId, associationId, locationId);
+              const petRelationMap = fetchedPets.map((pet) => {
+                const relation = relationsResponse.relations.find(
+                  r => r.secondRecordId === pet.id
+                );
+                return {
+                  petId: pet.id,
+                  relationId: relation?.id || ''
+                };
+              });
+              setPetRelations(petRelationMap);
+            } catch (relationErr) {
+              console.warn('Failed to fetch pet relations:', relationErr);
+            }
+          }
+          
           if (fetchedPets.length === 0) {
             // Optional: Set an info message instead of error if needed
             // setError("No pets found for this contact."); // Use Alert severity="info" instead
@@ -127,7 +168,84 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
        setSelectedTab(0);
     }
   // Removed eventId from dependency array if not used
-  }, [open, contactId]); 
+  }, [open, contactId]);
+
+  const locationId = getLocationId();
+
+  const handleEdit = async () => {
+    const pet = pets[selectedTab];
+    if (!pet) return;
+    
+    setEditModalOpen(true);
+  };
+
+  const handleDelete = () => {
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    const pet = pets[selectedTab];
+    if (!pet || !contactId) return;
+
+    setDeleting(true);
+    setError(null);
+
+    try {
+      const locationId = getLocationId();
+      if (!locationId) {
+        throw new Error('Location ID not found');
+      }
+
+      // Find the relation ID for this pet
+      const relation = petRelations.find(r => r.petId === pet.id);
+      
+      // Delete association first (if exists)
+      if (relation?.relationId) {
+        try {
+          await deletePetAssociation(relation.relationId, locationId);
+        } catch (assocErr) {
+          console.warn('Failed to delete association:', assocErr);
+          // Continue with pet deletion even if association deletion fails
+        }
+      }
+
+      // Delete pet record
+      await deletePetRecord(pet.id, locationId);
+
+      // Remove pet from local state
+      const newPets = pets.filter((_, index) => index !== selectedTab);
+      setPets(newPets);
+      
+      // Adjust selected tab if needed
+      if (selectedTab >= newPets.length && newPets.length > 0) {
+        setSelectedTab(newPets.length - 1);
+      } else if (newPets.length === 0) {
+        setSelectedTab(0);
+      }
+
+      setDeleteConfirmOpen(false);
+    } catch (err: any) {
+      console.error('Error deleting pet:', err);
+      setError(err.message || 'Failed to delete pet. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handlePetSaved = () => {
+    // Refresh pet list
+    if (contactId) {
+      const fetchPetDetails = async () => {
+        try {
+          const fetchedPets = await getPetsForContact(contactId);
+          setPets(fetchedPets);
+        } catch (err) {
+          console.error('Error refreshing pets:', err);
+        }
+      };
+      fetchPetDetails();
+    }
+  }; 
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setSelectedTab(newValue);
@@ -449,6 +567,27 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
       </DialogContent>
 
       <DialogActions>
+        {pets.length > 0 && pets[selectedTab] && (
+          <>
+            <Button
+              onClick={handleEdit}
+              variant="outlined"
+              startIcon={<EditIcon />}
+              sx={{ mr: 1 }}
+            >
+              Edit
+            </Button>
+            <Button
+              onClick={handleDelete}
+              variant="outlined"
+              color="error"
+              startIcon={<DeleteIcon />}
+              sx={{ mr: 1 }}
+            >
+              Delete
+            </Button>
+          </>
+        )}
         <Button
           onClick={onClose}
           variant="contained"
@@ -464,6 +603,56 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
           Close
         </Button>
       </DialogActions>
+
+      {/* Edit Pet Modal */}
+      {pets[selectedTab] && (
+        <PetRecordModal
+          open={editModalOpen}
+          onClose={() => setEditModalOpen(false)}
+          contactId={contactId}
+          contactName={contactName}
+          petRecordId={pets[selectedTab].id}
+          initialData={pets[selectedTab].properties as PetRecordData}
+          onPetSaved={handlePetSaved}
+        />
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        onClose={() => !deleting && setDeleteConfirmOpen(false)}
+        aria-labelledby="delete-pet-dialog-title"
+      >
+        <ConfirmDialogTitle id="delete-pet-dialog-title">
+          Delete Pet?
+        </ConfirmDialogTitle>
+        <ConfirmDialogContent>
+          <Typography>
+            Are you sure you want to delete{' '}
+            <strong>{pets[selectedTab]?.properties?.name || 'this pet'}</strong>?
+            This action cannot be undone.
+          </Typography>
+          {error && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {error}
+            </Alert>
+          )}
+        </ConfirmDialogContent>
+        <ConfirmDialogActions>
+          <Button onClick={() => setDeleteConfirmOpen(false)} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleDeleteConfirm}
+            color="error"
+            variant="contained"
+            disabled={deleting}
+            startIcon={deleting ? <CircularProgress size={20} /> : <DeleteIcon />}
+          >
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </ConfirmDialogActions>
+      </ConfirmDialog>
     </Dialog>
   );
 };
