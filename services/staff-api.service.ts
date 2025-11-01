@@ -578,6 +578,95 @@ export const getContact = async (contactId: string): Promise<any> => {
   }
 };
 
+export interface CreateContactData {
+  firstName?: string;
+  lastName?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  address1?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  tags?: string[];
+  customFields?: unknown[];
+  [key: string]: unknown;
+}
+
+export interface CreateContactResponse {
+  contact: {
+    id: string;
+    firstName?: string;
+    lastName?: string;
+    name?: string;
+    email?: string;
+    phone?: string;
+    [key: string]: unknown;
+  };
+}
+
+/**
+ * Create a new contact
+ * Uses API version 2021-07-28
+ * Endpoint: POST /contacts/
+ */
+export const createContact = async (
+  contactData: CreateContactData,
+  locationId?: string
+): Promise<CreateContactResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  // At least name or firstName/lastName should be provided
+  if (!contactData.name && !contactData.firstName && !contactData.lastName) {
+    throw new Error('Contact name is required (provide name or firstName/lastName)');
+  }
+
+  try {
+    const requestBody = {
+      ...contactData,
+      locationId: resolvedLocationId
+    };
+
+    const response = await axiosInstance.post('/contacts/', requestBody);
+
+    const responseData = response.data?.contact ?? response.data;
+    
+    return {
+      contact: {
+        id: responseData?.id ?? responseData?._id ?? '',
+        firstName: responseData?.firstName ?? contactData.firstName,
+        lastName: responseData?.lastName ?? contactData.lastName,
+        name: responseData?.name ?? contactData.name,
+        email: responseData?.email ?? contactData.email,
+        phone: responseData?.phone ?? contactData.phone,
+        ...responseData
+      }
+    };
+  } catch (error: any) {
+    console.error('Error creating contact:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid contact data. Please check all required fields.';
+      throw new Error(`Failed to create contact: ${errorMessage}`);
+    }
+    
+    if (error.response?.status === 422) {
+      const errorMessage = error.response?.data?.message || 
+                          'Validation error. Please check all required fields are provided.';
+      throw new Error(`Failed to create contact: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
 // Get location details
 export const getLocation = async (): Promise<any> => {
   try {
@@ -1162,7 +1251,8 @@ const fetchPetRecord = async (petId: string): Promise<PetRecord | null> => {
     throw new Error('Location ID not found. Please log in again.');
   }
 
-  const response = await axiosInstance.get(`/objects/custom_objects.pets/records/${petId}`, {
+  const petObjectKey = config.petObjectKey || 'custom_objects.pets';
+  const response = await axiosInstance.get(`/objects/${petObjectKey}/records/${petId}`, {
     params: { locationId }
   });
 
@@ -1176,13 +1266,16 @@ const fetchPetRecord = async (petId: string): Promise<PetRecord | null> => {
 
 const normalizePet = (record: PetRecord): Pet => {
   const properties = record.properties ?? {};
-  const nameValue = properties.name;
+  // Map 'pet' (API field) to 'name' (internal field) for consistency
+  // The API uses 'pet' as the field key (custom_objects.pets.pet), but we use 'name' internally
+  const nameValue = properties.pet || properties.name;
   const breedValue = properties.breed;
   const notesValue = properties.notes ?? properties.additionalNotes;
 
   const flags = Object.entries(properties)
     .filter(([key, value]) => {
-      if (key === 'name' || key === 'breed' || key === 'notes' || key === 'additionalNotes') {
+      // Exclude standard pet fields (both 'pet' API field and 'name' internal field)
+      if (key === 'pet' || key === 'name' || key === 'breed' || key === 'notes' || key === 'additionalNotes') {
         return false;
       }
 
@@ -1229,7 +1322,18 @@ export const getPetsForContact = async (contactId: string): Promise<PetRecord[]>
   }
 
   const records = await Promise.all(petIds.map((id) => fetchPetRecord(id)));
-  return records.filter((record): record is PetRecord => Boolean(record));
+  // Normalize pet records: map 'pet' (API field) to 'name' (internal field) in properties
+  return records
+    .filter((record): record is PetRecord => Boolean(record))
+    .map((record) => {
+      if (record.properties) {
+        // Map 'pet' to 'name' for consistency with internal representation
+        if (record.properties.pet && !record.properties.name) {
+          record.properties.name = record.properties.pet;
+        }
+      }
+      return record;
+    });
 };
 
 export interface ContactSearchOptions {
@@ -2109,12 +2213,21 @@ export const createPetRecord = async (
   }
 
   try {
+    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
+    // Map 'name' to 'pet' as required by the API schema (requiredProperties: ["custom_objects.pets.pet"])
+    // The API requires the property key to be 'pet', not 'name'
+    const properties: Record<string, unknown> = { ...petData };
+    if (properties.name) {
+      properties.pet = properties.name;
+      // Remove 'name' property since API uses 'pet' as the primary field
+      delete properties.name;
+    }
     const requestBody = {
-      properties: petData,
+      properties: properties,
       locationId: resolvedLocationId
     };
 
-    const response = await axiosInstance.post('/objects/custom_objects.pets/records', requestBody);
+    const response = await axiosInstance.post(`/objects/${petObjectKey}/records`, requestBody);
 
     const responseData = response.data?.record ?? response.data;
     
@@ -2168,12 +2281,20 @@ export const updatePetRecord = async (
   }
 
   try {
+    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
+    // Map 'name' to 'pet' as required by the API schema (requiredProperties: ["custom_objects.pets.pet"])
+    const properties: Record<string, unknown> = { ...petData };
+    if (properties.name) {
+      properties.pet = properties.name;
+      // Remove 'name' property since API uses 'pet' as the primary field
+      delete properties.name;
+    }
     const requestBody = {
-      properties: petData
+      properties: properties
     };
 
     const response = await axiosInstance.put(
-      `/objects/custom_objects.pets/records/${recordId}`,
+      `/objects/${petObjectKey}/records/${recordId}`,
       requestBody,
       {
         params: {
@@ -2231,7 +2352,8 @@ export const deletePetRecord = async (
   }
 
   try {
-    await axiosInstance.delete(`/objects/custom_objects.pets/records/${recordId}`, {
+    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
+    await axiosInstance.delete(`/objects/${petObjectKey}/records/${recordId}`, {
       params: {
         locationId: resolvedLocationId
       }
@@ -2277,7 +2399,8 @@ export const getPetRecordById = async (
   }
 
   try {
-    const response = await axiosInstance.get(`/objects/custom_objects.pets/records/${recordId}`, {
+    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
+    const response = await axiosInstance.get(`/objects/${petObjectKey}/records/${recordId}`, {
       params: {
         locationId: resolvedLocationId
       }
@@ -2419,6 +2542,173 @@ export const deletePetAssociation = async (
                           error.response?.data?.error ||
                           'Failed to delete pet association.';
       throw new Error(`Failed to delete pet association: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+export interface VaccineRecord {
+  id: string;
+  properties?: {
+    vaccineType?: string;
+    dateGiven?: string;
+    expirationDate?: string;
+    veterinarian?: string;
+    approved?: boolean | string;
+    notes?: string;
+    [key: string]: unknown;
+  };
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface GetVaccineRecordsResponse {
+  relations: AssociationRelation[];
+  records: VaccineRecord[];
+}
+
+/**
+ * Get vaccine records associated with a pet
+ * Uses API version 2021-07-28
+ * Endpoint: GET /associations/relations/{petRecordId}
+ */
+export const getPetVaccineRecords = async (
+  petRecordId: string,
+  associationId: string,
+  locationId?: string
+): Promise<GetVaccineRecordsResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!petRecordId) {
+    throw new Error('Pet record ID is required');
+  }
+
+  if (!associationId) {
+    throw new Error('Association ID is required');
+  }
+
+  try {
+    // Get vaccine associations for this pet
+    const response = await axiosInstance.get(`/associations/relations/${petRecordId}`, {
+      params: {
+        locationId: resolvedLocationId,
+        associationIds: associationId
+      }
+    });
+
+    const relations = Array.isArray(response.data?.relations)
+      ? response.data.relations
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    // Fetch vaccine record details for each relation
+    const vaccineIds = relations
+      .map((relation: unknown) => {
+        const r = relation as Record<string, unknown>;
+        // The vaccine record ID is in secondRecordId (pet is first, vaccine is second)
+        return typeof r.secondRecordId === 'string' ? r.secondRecordId : null;
+      })
+      .filter((id): id is string => Boolean(id));
+
+    // Fetch all vaccine records
+    const vaccineRecords = await Promise.all(
+      vaccineIds.map(async (vaccineId) => {
+        try {
+          const vaccineResponse = await axiosInstance.get(
+            `/objects/custom_objects.vaccine_records/records/${vaccineId}`,
+            {
+              params: { locationId: resolvedLocationId }
+            }
+          );
+          const record = vaccineResponse.data?.record ?? vaccineResponse.data;
+          return {
+            id: record?.id ?? record?._id ?? vaccineId,
+            properties: record?.properties ?? {},
+            createdAt: record?.createdAt,
+            updatedAt: record?.updatedAt
+          } as VaccineRecord;
+        } catch (err) {
+          console.warn(`Failed to fetch vaccine record ${vaccineId}:`, err);
+          return null;
+        }
+      })
+    );
+
+    return {
+      relations: relations.map((relation: unknown) => {
+        const r = relation as Record<string, unknown>;
+        return {
+          id: typeof r.id === 'string' ? r.id : typeof r._id === 'string' ? r._id : '',
+          associationId: typeof r.associationId === 'string' ? r.associationId : associationId,
+          firstRecordId: typeof r.firstRecordId === 'string' ? r.firstRecordId : '',
+          secondRecordId: typeof r.secondRecordId === 'string' ? r.secondRecordId : '',
+          locationId: typeof r.locationId === 'string' ? r.locationId : resolvedLocationId,
+          createdAt: typeof r.createdAt === 'string' ? r.createdAt : undefined,
+          updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : undefined
+        } as AssociationRelation;
+      }),
+      records: vaccineRecords.filter((record): record is VaccineRecord => Boolean(record))
+    };
+  } catch (error: any) {
+    console.error('Error fetching vaccine records:', error);
+    
+    if (error.response?.status === 404) {
+      return { relations: [], records: [] };
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Update vaccine record approval status
+ * Uses API version 2021-07-28
+ * Endpoint: PUT /objects/custom_objects.vaccine_records/records/{recordId}
+ */
+export const updateVaccineApproval = async (
+  vaccineRecordId: string,
+  approved: boolean,
+  locationId?: string
+): Promise<{ succeeded: boolean }> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!vaccineRecordId) {
+    throw new Error('Vaccine record ID is required');
+  }
+
+  try {
+    await axiosInstance.put(
+      `/objects/custom_objects.vaccine_records/records/${vaccineRecordId}`,
+      {
+        properties: {
+          approved: approved
+        }
+      },
+      {
+        params: {
+          locationId: resolvedLocationId
+        }
+      }
+    );
+
+    return { succeeded: true };
+  } catch (error: any) {
+    console.error('Error updating vaccine approval:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Vaccine record not found');
     }
     
     throw error;

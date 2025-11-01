@@ -38,7 +38,6 @@ import EditIcon from '@mui/icons-material/Edit';
 import CancelIcon from '@mui/icons-material/Cancel';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import CollectionsIcon from '@mui/icons-material/Collections';
-import PetsIcon from '@mui/icons-material/Pets';
 import { IconButton, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
 import { format, endOfDay, startOfDay } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
@@ -58,6 +57,8 @@ import CancelAppointmentDialog from '@/components/CancelAppointmentDialog';
 import PhotoUploadModal from '@/components/PhotoUploadModal';
 import PhotoGallery from '@/components/PhotoGallery';
 import PetRecordModal from '@/components/PetRecordModal';
+import ContactProfileCard from '@/components/ContactProfileCard';
+import ContactFormModal from '@/components/ContactFormModal';
 import {
   ContactNote,
   Pet,
@@ -211,6 +212,8 @@ const FrontDeskPage: React.FC = () => {
   const [photoUploadModal, setPhotoUploadModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
   const [photoGalleryModal, setPhotoGalleryModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
   const [addPetModal, setAddPetModal] = useState<{ contactId: string; contactName: string } | null>(null);
+  const [contactProfileCard, setContactProfileCard] = useState<ContactSearchResult | null>(null);
+  const [newContactModalOpen, setNewContactModalOpen] = useState(false);
 
   const [activeSection, setActiveSection] = useState<'boarding' | 'queue'>('queue');
 
@@ -978,20 +981,25 @@ const FrontDeskPage: React.FC = () => {
               border: `1px solid ${theme.palette.divider}`
             }}
           >
-            <ContactSearch
-              onContactSelect={(contact: ContactSearchResult) => {
-                const displayName = contact.name || 
-                  [contact.firstName, contact.lastName].filter(Boolean).join(' ') ||
-                  'Customer';
-                setNoteModal({
-                  open: true,
-                  contactId: contact.id,
-                  contactName: displayName
-                });
-              }}
-              placeholder="Search customers by name, phone, or email..."
-              maxResults={10}
-            />
+            <Stack direction="row" spacing={2} alignItems="center">
+              <Box sx={{ flex: 1 }}>
+                <ContactSearch
+                  onContactSelect={(contact: ContactSearchResult) => {
+                    setContactProfileCard(contact);
+                  }}
+                  placeholder="Search customers by name, phone, or email..."
+                  maxResults={10}
+                />
+              </Box>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => setNewContactModalOpen(true)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                New Contact
+              </Button>
+            </Stack>
           </Paper>
 
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 3, md: 4 }} alignItems="flex-start">
@@ -1284,6 +1292,34 @@ const FrontDeskPage: React.FC = () => {
           }}
         />
       )}
+
+      {contactProfileCard && (
+        <ContactProfileCard
+          contact={contactProfileCard}
+          onClose={() => setContactProfileCard(null)}
+          onContactUpdated={() => {
+            loadAppointments();
+          }}
+        />
+      )}
+
+      <ContactFormModal
+        open={newContactModalOpen}
+        onClose={() => setNewContactModalOpen(false)}
+        onContactCreated={(contact) => {
+          // Show the newly created contact's profile
+          setContactProfileCard({
+            id: contact.id,
+            firstName: contact.firstName,
+            lastName: contact.lastName,
+            name: contact.name,
+            email: contact.email,
+            phone: contact.phone
+          });
+          setNewContactModalOpen(false);
+          loadAppointments();
+        }}
+      />
     </Box>
   );
 };

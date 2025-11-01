@@ -253,6 +253,10 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
 
   // Helper to safely get a property
   const getProperty = (pet: PetRecord | undefined, key: string): any => {
+    // Map 'name' key to check both 'pet' (API field) and 'name' (internal field)
+    if (key === 'name') {
+      return pet?.properties?.pet || pet?.properties?.name;
+    }
     return pet?.properties?.[key];
   }
 
@@ -629,7 +633,7 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
         <ConfirmDialogContent>
           <Typography>
             Are you sure you want to delete{' '}
-            <strong>{pets[selectedTab]?.properties?.name || 'this pet'}</strong>?
+            <strong>{getProperty(pets[selectedTab], 'name') || 'this pet'}</strong>?
             This action cannot be undone.
           </Typography>
           {error && (

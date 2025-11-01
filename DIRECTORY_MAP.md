@@ -199,12 +199,15 @@ _Status legend →_ **[ ] pending** · **[x] complete**
 | T-37 | `src/components/PhotoGallery.tsx` | Photo gallery component with grid view, lightbox, filters (Before/After, date), and delete/share actions | [x] |
 | T-38 | `src/pages/FrontDesk.tsx` | Integrated photo upload and gallery modals into appointment action menu | [x] |
 | T-39 | `docs/HANDOFF_PET_CRUD_CONFIG_CONSOLIDATION.md` | Tracking document for Pet CRUD implementation and configuration consolidation | [x] |
-| T-40 | `services/staff-api.service.ts` | Add pet CRUD functions: createPetRecord, updatePetRecord, deletePetRecord, createPetAssociation, deletePetAssociation | [ ] |
-| T-41 | `src/components/PetRecordModal.tsx` | Create/edit pet record modal component aligned with client portal patterns | [ ] |
-| T-42 | `src/components/PetProfileModal.tsx` | Enhance with Edit button to open PetRecordModal | [ ] |
-| T-43 | `src/pages/FrontDesk.tsx` | Add "Add Pet" button to appointment action menu | [ ] |
-| T-44 | `src/config/organization/` | Create unified configuration structure for white-label scalability | [ ] |
-| T-45 | `src/config/index.ts` | Config loader service that selects organization config based on ORG_ID env var | [ ] |
+| T-40 | `services/staff-api.service.ts` | Add pet CRUD functions: createPetRecord, updatePetRecord, deletePetRecord, createPetAssociation, deletePetAssociation, getPetVaccineRecords, updateVaccineApproval, createContact | [x] |
+| T-41 | `src/components/PetRecordModal.tsx` | Create/edit pet record modal component aligned with client portal patterns | [x] |
+| T-42 | `components/PetProfileModal.tsx` | Enhance with Edit button to open PetRecordModal | [x] |
+| T-43 | `src/pages/FrontDesk.tsx` | Add "Add Pet" button to appointment action menu | [x] |
+| T-44 | `src/config/organization/default.ts` | Create unified configuration structure for white-label scalability | [x] |
+| T-45 | `src/config/index.ts` | Config loader service that selects organization config based on ORG_ID env var | [x] |
+| T-46 | `src/components/ContactProfileCard.tsx` | Standalone contact profile card with pets and vaccine tracking | [x] |
+| T-47 | `src/components/ContactFormModal.tsx` | Modal for creating new contacts | [x] |
+| T-48 | `src/pages/FrontDesk.tsx` | Updated contact search to show ContactProfileCard, added "New Contact" button | [x] |
 
 > When a task is finished:
 > 1. **Move status** → `[x]`,  

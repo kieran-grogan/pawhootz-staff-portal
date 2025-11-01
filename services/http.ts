@@ -14,7 +14,7 @@ const versionByPath: Array<[RegExp, ApiVersion]> = [
   [/^\/associations\//, '2021-07-28'],
   [/^\/objects\//, '2021-07-28'],
   [/^\/locations\/[^/]+\/tasks\//, '2021-07-28'],
-  [/^\/contacts\/search/, '2021-07-28'],
+  [/^\/contacts\//, '2021-07-28'], // POST /contacts/ requires 2021-07-28
   [/^\/medias\//, '2021-07-28']
 ];
 
