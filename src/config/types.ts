@@ -55,6 +55,15 @@ export interface CalendarGroupConfig {
   isActive: boolean;
 }
 
+export interface GroomingCalendarMapping {
+  /** Calendar ID for 1-hour grooming appointments */
+  oneHour?: string;
+  /** Calendar ID for 2-hour grooming appointments */
+  twoHours?: string;
+  /** Calendar ID for 3-hour grooming appointments */
+  threeHours?: string;
+}
+
 export interface OrganizationConfig {
   // Core IDs
   locationId: string;
@@ -73,5 +82,9 @@ export interface OrganizationConfig {
   
   // Calendar Groups
   calendarGroups: CalendarGroupConfig[];
+  
+  // Grooming Calendar Mappings
+  // Maps grooming time (1, 2, or 3 hours) to specific calendar IDs
+  groomingCalendars?: GroomingCalendarMapping;
 }
 

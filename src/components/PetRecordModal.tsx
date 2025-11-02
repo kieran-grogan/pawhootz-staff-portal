@@ -26,6 +26,7 @@ import {
 } from '@/services/staff-api.service';
 import { getLocationId } from '@/services/oauth.service';
 import config from '@/config';
+import { Z_INDEX } from '@/utils/zIndex';
 
 interface PetRecordModalProps {
   open: boolean;
@@ -54,9 +55,9 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
   // Form fields
   const [name, setName] = useState('');
   const [breed, setBreed] = useState('');
-  const [size, setSize] = useState<PetRecordData['size']>('');
-  const [hairLength, setHairLength] = useState<PetRecordData['hairLength']>('');
-  const [hairThickness, setHairThickness] = useState<PetRecordData['hairThickness']>('');
+  const [size, setSize] = useState<PetRecordData['size'] | ''>('');
+  const [hairLength, setHairLength] = useState<PetRecordData['hairLength'] | ''>('');
+  const [hairThickness, setHairThickness] = useState<PetRecordData['hairThickness'] | ''>('');
   const [notes, setNotes] = useState('');
   const [boardedPreviously, setBoardedPreviously] = useState<'yes' | 'no' | ''>('');
   const [profilePicture, setProfilePicture] = useState('');
@@ -203,14 +204,22 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
       fullWidth
       maxWidth="sm"
       aria-labelledby="pet-record-modal-title"
+      disableEnforceFocus
+      disableAutoFocus
+      disableRestoreFocus
       sx={{
-        zIndex: 1500 // Higher than ContactProfileCard (1400) to ensure it appears on top
+        zIndex: Z_INDEX.NESTED_MODAL, // Higher than ContactProfileCard (1400) and PetProfileModal (1600) when opened from PetProfileModal
+        '& .MuiDialog-paper': {
+          zIndex: Z_INDEX.NESTED_MODAL
+        }
       }}
       slotProps={{
         backdrop: {
           sx: {
-            zIndex: 1499 // Backdrop should be just below the dialog
-          }
+            zIndex: Z_INDEX.NESTED_MODAL_BACKDROP, // Backdrop should be just below the dialog
+            pointerEvents: 'auto'
+          },
+          onClick: handleClose // Explicitly handle backdrop click
         }
       }}
     >
@@ -267,14 +276,34 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
           />
 
           <FormControl fullWidth>
-            <InputLabel>Size</InputLabel>
+            <InputLabel id="size-label">Size</InputLabel>
             <Select
+              labelId="size-label"
               value={size}
               onChange={(e) => setSize(e.target.value as PetRecordData['size'])}
               label="Size"
               disabled={loading}
+              renderValue={(selected) => {
+                if (!selected) {
+                  return (
+                    <Box component="em" sx={{ color: 'text.secondary', fontStyle: 'normal' }}>
+                      Not specified
+                    </Box>
+                  );
+                }
+                return selected;
+              }}
+              MenuProps={{
+                PaperProps: {
+                  sx: {
+                    zIndex: Z_INDEX.NESTED_MODAL + 100 // Ensure dropdown appears above dialog
+                  }
+                }
+              }}
             >
-              <MenuItem value="">Not specified</MenuItem>
+              <MenuItem value="">
+                <em>Not specified</em>
+              </MenuItem>
               <MenuItem value="Small (Under 25 LBS)">Small (Under 25 LBS)</MenuItem>
               <MenuItem value="Medium (26-50 LBS)">Medium (26-50 LBS)</MenuItem>
               <MenuItem value="Large (51-100 LBS)">Large (51-100 LBS)</MenuItem>
@@ -283,14 +312,34 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel>Hair Length</InputLabel>
+            <InputLabel id="hair-length-label">Hair Length</InputLabel>
             <Select
+              labelId="hair-length-label"
               value={hairLength}
               onChange={(e) => setHairLength(e.target.value as PetRecordData['hairLength'])}
               label="Hair Length"
               disabled={loading}
+              renderValue={(selected) => {
+                if (!selected) {
+                  return (
+                    <Box component="em" sx={{ color: 'text.secondary', fontStyle: 'normal' }}>
+                      Not specified
+                    </Box>
+                  );
+                }
+                return selected;
+              }}
+              MenuProps={{
+                PaperProps: {
+                  sx: {
+                    zIndex: Z_INDEX.NESTED_MODAL + 100 // Ensure dropdown appears above dialog
+                  }
+                }
+              }}
             >
-              <MenuItem value="">Not specified</MenuItem>
+              <MenuItem value="">
+                <em>Not specified</em>
+              </MenuItem>
               <MenuItem value="short">Short</MenuItem>
               <MenuItem value="medium">Medium</MenuItem>
               <MenuItem value="long">Long</MenuItem>
@@ -298,14 +347,34 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel>Hair Thickness</InputLabel>
+            <InputLabel id="hair-thickness-label">Hair Thickness</InputLabel>
             <Select
+              labelId="hair-thickness-label"
               value={hairThickness}
               onChange={(e) => setHairThickness(e.target.value as PetRecordData['hairThickness'])}
               label="Hair Thickness"
               disabled={loading}
+              renderValue={(selected) => {
+                if (!selected) {
+                  return (
+                    <Box component="em" sx={{ color: 'text.secondary', fontStyle: 'normal' }}>
+                      Not specified
+                    </Box>
+                  );
+                }
+                return selected;
+              }}
+              MenuProps={{
+                PaperProps: {
+                  sx: {
+                    zIndex: Z_INDEX.NESTED_MODAL + 100 // Ensure dropdown appears above dialog
+                  }
+                }
+              }}
             >
-              <MenuItem value="">Not specified</MenuItem>
+              <MenuItem value="">
+                <em>Not specified</em>
+              </MenuItem>
               <MenuItem value="light">Light</MenuItem>
               <MenuItem value="medium">Medium</MenuItem>
               <MenuItem value="heavy">Heavy</MenuItem>
@@ -313,14 +382,34 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel>Boarded Previously</InputLabel>
+            <InputLabel id="boarded-previously-label">Boarded Previously</InputLabel>
             <Select
+              labelId="boarded-previously-label"
               value={boardedPreviously}
               onChange={(e) => setBoardedPreviously(e.target.value as 'yes' | 'no' | '')}
               label="Boarded Previously"
               disabled={loading}
+              renderValue={(selected) => {
+                if (!selected) {
+                  return (
+                    <Box component="em" sx={{ color: 'text.secondary', fontStyle: 'normal' }}>
+                      Not specified
+                    </Box>
+                  );
+                }
+                return selected;
+              }}
+              MenuProps={{
+                PaperProps: {
+                  sx: {
+                    zIndex: Z_INDEX.NESTED_MODAL + 100 // Ensure dropdown appears above dialog
+                  }
+                }
+              }}
             >
-              <MenuItem value="">Not specified</MenuItem>
+              <MenuItem value="">
+                <em>Not specified</em>
+              </MenuItem>
               <MenuItem value="yes">Yes</MenuItem>
               <MenuItem value="no">No</MenuItem>
             </Select>

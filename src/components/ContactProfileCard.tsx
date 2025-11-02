@@ -29,6 +29,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import WarningIcon from '@mui/icons-material/Warning';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import { 
   getContact,
   getPetsForContact,
@@ -40,30 +41,16 @@ import {
 } from '@/services/staff-api.service';
 import PetRecordModal from './PetRecordModal';
 import PetProfileModal from '../../components/PetProfileModal';
+import AppointmentBookingModal from './AppointmentBookingModal';
 import config from '@/config';
 import { getLocationId } from '@/services/oauth.service';
+import { Z_INDEX } from '@/utils/zIndex';
 
 interface ContactProfileCardProps {
   contact: ContactSearchResult;
   onClose: () => void;
   onContactUpdated?: () => void;
 }
-
-// Helper function to get pet name from PetRecord (handles both 'pet' and 'name' properties)
-const getPetName = (pet: any): string => {
-  if (pet.properties) {
-    return pet.properties.pet || pet.properties.name || 'Unnamed Pet';
-  }
-  return pet.name || 'Unnamed Pet';
-};
-
-// Helper function to get pet breed from PetRecord
-const getPetBreed = (pet: any): string | undefined => {
-  if (pet.properties) {
-    return pet.properties.breed;
-  }
-  return pet.breed;
-};
 
 const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
   contact,
@@ -74,12 +61,13 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [contactDetails, setContactDetails] = useState<any>(null);
-  const [pets, setPets] = useState<any[]>([]); // PetRecord[] from API
+  const [pets, setPets] = useState<Pet[]>([]);
   const [petVaccines, setPetVaccines] = useState<Record<string, VaccineRecord[]>>({});
   const [addPetModalOpen, setAddPetModalOpen] = useState(false);
   const [viewPetModalOpen, setViewPetModalOpen] = useState(false);
   const [selectedPetId, setSelectedPetId] = useState<string | null>(null);
   const [updatingVaccine, setUpdatingVaccine] = useState<string | null>(null);
+  const [appointmentBookingModal, setAppointmentBookingModal] = useState<{ petId: string } | null>(null);
 
   useEffect(() => {
     loadContactDetails();
@@ -183,6 +171,34 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
     return approved === true || approved === 'true' || approved === 'yes';
   };
 
+  // Helper function to get pet name from either Pet or PetRecord structure
+  const getPetName = (pet: Pet | any): string => {
+    // If it's a Pet type with name property
+    if (pet.name && typeof pet.name === 'string') {
+      return pet.name;
+    }
+    // If it's a PetRecord with properties.pet (API field)
+    if (pet.properties?.pet && typeof pet.properties.pet === 'string') {
+      return pet.properties.pet;
+    }
+    // Fallback to properties.name if exists
+    if (pet.properties?.name && typeof pet.properties.name === 'string') {
+      return pet.properties.name;
+    }
+    return 'Unnamed Pet';
+  };
+
+  // Helper function to get pet breed from either Pet or PetRecord structure
+  const getPetBreed = (pet: Pet | any): string | undefined => {
+    if (pet.breed && typeof pet.breed === 'string') {
+      return pet.breed;
+    }
+    if (pet.properties?.breed && typeof pet.properties.breed === 'string') {
+      return pet.properties.breed;
+    }
+    return undefined;
+  };
+
   const handleViewPet = (petId: string) => {
     setSelectedPetId(petId);
     setViewPetModalOpen(true);
@@ -212,7 +228,7 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
           right: 0,
           bottom: 0,
           bgcolor: alpha(theme.palette.common.black, 0.5),
-          zIndex: 1399,
+          zIndex: Z_INDEX.CONTACT_PROFILE_BACKDROP,
           backdropFilter: 'blur(4px)'
         }}
       />
@@ -227,7 +243,7 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
           width: { xs: '95%', sm: '90%', md: '800px' },
           maxWidth: '800px',
           maxHeight: '90vh',
-          zIndex: 1400,
+          zIndex: Z_INDEX.CONTACT_PROFILE_CARD,
           display: 'flex',
           flexDirection: 'column',
           borderRadius: 3,
@@ -463,6 +479,23 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
                                       </Typography>
                                     )}
                                   </Box>
+                                  <IconButton
+                                    size="small"
+                                    color="primary"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setAppointmentBookingModal({ petId: pet.id });
+                                    }}
+                                    sx={{
+                                      bgcolor: alpha(theme.palette.primary.main, 0.1),
+                                      '&:hover': {
+                                        bgcolor: alpha(theme.palette.primary.main, 0.2)
+                                      }
+                                    }}
+                                    title="Book Appointment"
+                                  >
+                                    <CalendarTodayIcon fontSize="small" />
+                                  </IconButton>
                                 </Stack>
 
                                 {/* Vaccine Status */}
@@ -546,6 +579,22 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
           }}
           contactId={contact.id}
           contactName={displayName}
+        />
+      )}
+
+      {/* Appointment Booking Modal */}
+      {appointmentBookingModal && (
+        <AppointmentBookingModal
+          open={Boolean(appointmentBookingModal)}
+          onClose={() => setAppointmentBookingModal(null)}
+          initialContactId={contact.id}
+          initialContactName={displayName}
+          initialPetIds={[appointmentBookingModal.petId]}
+          onAppointmentCreated={() => {
+            if (onContactUpdated) {
+              onContactUpdated();
+            }
+          }}
         />
       )}
     </>

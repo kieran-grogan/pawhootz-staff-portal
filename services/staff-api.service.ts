@@ -3,10 +3,21 @@ import { getLocationId, getTokens } from './oauth.service';
 import { CustomFieldValue } from '@/types/api.types';
 import config from '@/config';
 
+export interface Calendar {
+  id: string;
+  name: string;
+  eventColor?: string;
+  [key: string]: unknown;
+}
+
 export type Pet = {
   id: string;
   name: string;
   breed?: string;
+  size?: PetRecordData['size'];
+  hairLength?: PetRecordData['hairLength'];
+  hairThickness?: PetRecordData['hairThickness'];
+  time?: string; // Calculated grooming time (1, 2, or 3 hours)
   flags?: string[];
   notes?: string;
 };
@@ -1251,8 +1262,7 @@ const fetchPetRecord = async (petId: string): Promise<PetRecord | null> => {
     throw new Error('Location ID not found. Please log in again.');
   }
 
-  const petObjectKey = config.petObjectKey || 'custom_objects.pets';
-  const response = await axiosInstance.get(`/objects/${petObjectKey}/records/${petId}`, {
+  const response = await axiosInstance.get(`/objects/custom_objects.pets/records/${petId}`, {
     params: { locationId }
   });
 
@@ -1266,16 +1276,20 @@ const fetchPetRecord = async (petId: string): Promise<PetRecord | null> => {
 
 const normalizePet = (record: PetRecord): Pet => {
   const properties = record.properties ?? {};
-  // Map 'pet' (API field) to 'name' (internal field) for consistency
-  // The API uses 'pet' as the field key (custom_objects.pets.pet), but we use 'name' internally
+  // Map 'pet' (API field) to 'name' (internal field)
   const nameValue = properties.pet || properties.name;
   const breedValue = properties.breed;
+  const sizeValue = properties.size;
+  const hairLengthValue = properties.hairLength;
+  const hairThicknessValue = properties.hairThickness;
+  const timeValue = properties.time;
   const notesValue = properties.notes ?? properties.additionalNotes;
 
   const flags = Object.entries(properties)
     .filter(([key, value]) => {
-      // Exclude standard pet fields (both 'pet' API field and 'name' internal field)
-      if (key === 'pet' || key === 'name' || key === 'breed' || key === 'notes' || key === 'additionalNotes') {
+      if (key === 'name' || key === 'pet' || key === 'breed' || key === 'size' || 
+          key === 'hairLength' || key === 'hairThickness' || key === 'time' || 
+          key === 'notes' || key === 'additionalNotes') {
         return false;
       }
 
@@ -1296,6 +1310,10 @@ const normalizePet = (record: PetRecord): Pet => {
     id: record.id,
     name: typeof nameValue === 'string' && nameValue.trim() ? nameValue : 'Pet',
     breed: typeof breedValue === 'string' ? breedValue : undefined,
+    size: typeof sizeValue === 'string' ? sizeValue as PetRecordData['size'] : undefined,
+    hairLength: typeof hairLengthValue === 'string' ? hairLengthValue as PetRecordData['hairLength'] : undefined,
+    hairThickness: typeof hairThicknessValue === 'string' ? hairThicknessValue as PetRecordData['hairThickness'] : undefined,
+    time: typeof timeValue === 'string' ? timeValue : undefined,
     notes: typeof notesValue === 'string' ? notesValue : undefined,
     flags: flags.length > 0 ? flags : undefined
   };
@@ -1322,18 +1340,7 @@ export const getPetsForContact = async (contactId: string): Promise<PetRecord[]>
   }
 
   const records = await Promise.all(petIds.map((id) => fetchPetRecord(id)));
-  // Normalize pet records: map 'pet' (API field) to 'name' (internal field) in properties
-  return records
-    .filter((record): record is PetRecord => Boolean(record))
-    .map((record) => {
-      if (record.properties) {
-        // Map 'pet' to 'name' for consistency with internal representation
-        if (record.properties.pet && !record.properties.name) {
-          record.properties.name = record.properties.pet;
-        }
-      }
-      return record;
-    });
+  return records.filter((record): record is PetRecord => Boolean(record));
 };
 
 export interface ContactSearchOptions {
@@ -2169,14 +2176,149 @@ export interface CreatePetRecordResponse {
   };
 }
 
-export interface GetPetRecordResponse {
-  record: {
-    id: string;
-    properties: PetRecordData;
-    createdAt: string;
-    updatedAt: string;
+/**
+ * Validate that a pet has all required fields for grooming time calculation
+ * Required fields: breed, size, hairLength, hairThickness
+ */
+export const validatePetGroomingFields = (pet: Pet): {
+  isValid: boolean;
+  missingFields: string[];
+} => {
+  const missingFields: string[] = [];
+  
+  if (!pet.breed || !pet.breed.trim()) {
+    missingFields.push('breed');
+  }
+  if (!pet.size) {
+    missingFields.push('size');
+  }
+  if (!pet.hairLength) {
+    missingFields.push('hairLength');
+  }
+  if (!pet.hairThickness) {
+    missingFields.push('hairThickness');
+  }
+  
+  return {
+    isValid: missingFields.length === 0,
+    missingFields
   };
-}
+};
+
+/**
+ * Calculate grooming time based on pet characteristics
+ * Returns: '1', '2', or '3' (hours)
+ * This is a simplified version - in production, you may want to use OpenAI API
+ * like the client portal does for more accurate predictions
+ */
+export const calculateGroomingTime = (pet: Pet): string => {
+  // If pet already has a calculated time, use it
+  if (pet.time && ['1', '2', '3'].includes(pet.time)) {
+    return pet.time;
+  }
+  
+  // If pet doesn't have required fields, return default
+  const validation = validatePetGroomingFields(pet);
+  if (!validation.isValid) {
+    return '2'; // Default to 2 hours if info missing
+  }
+  
+  // Simple calculation based on size, hair length, and hair thickness
+  // You can enhance this with OpenAI API call for more accuracy
+  let timeScore = 0;
+  
+  // Size factor
+  if (pet.size?.includes('Small')) {
+    timeScore += 1;
+  } else if (pet.size?.includes('Medium')) {
+    timeScore += 2;
+  } else if (pet.size?.includes('Large')) {
+    timeScore += 3;
+  } else if (pet.size?.includes('Extra Large')) {
+    timeScore += 4;
+  }
+  
+  // Hair length factor
+  if (pet.hairLength === 'short') {
+    timeScore += 0;
+  } else if (pet.hairLength === 'medium') {
+    timeScore += 1;
+  } else if (pet.hairLength === 'long') {
+    timeScore += 2;
+  }
+  
+  // Hair thickness factor
+  if (pet.hairThickness === 'light') {
+    timeScore += 0;
+  } else if (pet.hairThickness === 'medium') {
+    timeScore += 1;
+  } else if (pet.hairThickness === 'heavy') {
+    timeScore += 2;
+  }
+  
+  // Convert score to hours (1, 2, or 3)
+  if (timeScore <= 2) {
+    return '1';
+  } else if (timeScore <= 5) {
+    return '2';
+  } else {
+    return '3';
+  }
+};
+
+/**
+ * Get calendar ID based on grooming time
+ * Uses organization config to map grooming time (1, 2, or 3 hours) to specific calendar IDs
+ * Falls back gracefully if config mapping is not set:
+ * - If specific time slot calendar not configured, uses 1-hour calendar if available
+ * - Otherwise falls back to first available calendar
+ */
+export const getCalendarIdForGroomingTime = (
+  groomingTime: string,
+  availableCalendars: Calendar[]
+): string | null => {
+  if (availableCalendars.length === 0) {
+    return null;
+  }
+  
+  // Get grooming calendar mapping from config
+  const groomingCalendars = config.groomingCalendars;
+  
+  // Map grooming time to config key
+  let configCalendarId: string | undefined;
+  if (groomingTime === '1') {
+    configCalendarId = groomingCalendars?.oneHour;
+  } else if (groomingTime === '2') {
+    configCalendarId = groomingCalendars?.twoHours;
+  } else if (groomingTime === '3') {
+    configCalendarId = groomingCalendars?.threeHours;
+  }
+  
+  // If config has a calendar ID, try to find it in available calendars
+  if (configCalendarId) {
+    const matchingCalendar = availableCalendars.find(cal => cal.id === configCalendarId);
+    if (matchingCalendar) {
+      return matchingCalendar.id;
+    }
+    // If config calendar ID doesn't exist in available calendars, log a warning
+    console.warn(
+      `Calendar ID "${configCalendarId}" from config not found in available calendars. ` +
+      `Falling back to first available calendar.`
+    );
+  }
+  
+  // Fallback: If specific time slot calendar not configured, try using 1-hour calendar
+  // (useful when only one grooming calendar exists)
+  if (!configCalendarId && groomingCalendars?.oneHour) {
+    const oneHourCalendar = availableCalendars.find(cal => cal.id === groomingCalendars.oneHour);
+    if (oneHourCalendar) {
+      return oneHourCalendar.id;
+    }
+  }
+  
+  // Final fallback: return first available calendar
+  return availableCalendars[0].id;
+};
 
 export interface AssociationRelation {
   id: string;
@@ -2213,21 +2355,12 @@ export const createPetRecord = async (
   }
 
   try {
-    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
-    // Map 'name' to 'pet' as required by the API schema (requiredProperties: ["custom_objects.pets.pet"])
-    // The API requires the property key to be 'pet', not 'name'
-    const properties: Record<string, unknown> = { ...petData };
-    if (properties.name) {
-      properties.pet = properties.name;
-      // Remove 'name' property since API uses 'pet' as the primary field
-      delete properties.name;
-    }
     const requestBody = {
-      properties: properties,
+      properties: petData,
       locationId: resolvedLocationId
     };
 
-    const response = await axiosInstance.post(`/objects/${petObjectKey}/records`, requestBody);
+    const response = await axiosInstance.post('/objects/custom_objects.pets/records', requestBody);
 
     const responseData = response.data?.record ?? response.data;
     
@@ -2281,20 +2414,12 @@ export const updatePetRecord = async (
   }
 
   try {
-    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
-    // Map 'name' to 'pet' as required by the API schema (requiredProperties: ["custom_objects.pets.pet"])
-    const properties: Record<string, unknown> = { ...petData };
-    if (properties.name) {
-      properties.pet = properties.name;
-      // Remove 'name' property since API uses 'pet' as the primary field
-      delete properties.name;
-    }
     const requestBody = {
-      properties: properties
+      properties: petData
     };
 
     const response = await axiosInstance.put(
-      `/objects/${petObjectKey}/records/${recordId}`,
+      `/objects/custom_objects.pets/records/${recordId}`,
       requestBody,
       {
         params: {
@@ -2352,8 +2477,7 @@ export const deletePetRecord = async (
   }
 
   try {
-    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
-    await axiosInstance.delete(`/objects/${petObjectKey}/records/${recordId}`, {
+    await axiosInstance.delete(`/objects/custom_objects.pets/records/${recordId}`, {
       params: {
         locationId: resolvedLocationId
       }
@@ -2399,8 +2523,7 @@ export const getPetRecordById = async (
   }
 
   try {
-    const petObjectKey = config.petObjectKey || 'custom_objects.pets';
-    const response = await axiosInstance.get(`/objects/${petObjectKey}/records/${recordId}`, {
+    const response = await axiosInstance.get(`/objects/custom_objects.pets/records/${recordId}`, {
       params: {
         locationId: resolvedLocationId
       }
@@ -2551,12 +2674,17 @@ export const deletePetAssociation = async (
 export interface VaccineRecord {
   id: string;
   properties?: {
-    vaccineType?: string;
-    dateGiven?: string;
-    expirationDate?: string;
-    veterinarian?: string;
-    approved?: boolean | string;
-    notes?: string;
+    type?: string; // custom_objects.vaccine_records.type
+    status?: string; // custom_objects.vaccine_records.status (e.g., "Pending", "Approved", "Rejected")
+    vaccine_date?: string; // custom_objects.vaccine_records.vaccine_date
+    expiration_date?: string; // custom_objects.vaccine_records.expiration_date
+    document?: string; // custom_objects.vaccine_records.document (file URL)
+    notes?: string; // custom_objects.vaccine_records.notes
+    vaccineType?: string; // Legacy field
+    dateGiven?: string; // Legacy field
+    expirationDate?: string; // Legacy field
+    veterinarian?: string; // Legacy field
+    approved?: boolean | string; // Legacy field
     [key: string]: unknown;
   };
   createdAt?: string;
@@ -2668,13 +2796,208 @@ export const getPetVaccineRecords = async (
 };
 
 /**
- * Update vaccine record approval status
+ * Search for vaccine records with pending status
+ * Uses API version 2021-07-28
+ * Endpoint: POST /objects/{schemaKey}/records/search
+ * 
+ * Note: Status is not a searchable property (only 'type' is), so we fetch all records
+ * and filter client-side for records with status "Pending"
+ * 
+ * Handles pagination to fetch all records (API limit is 500 per page)
+ */
+export const searchPendingVaccineRecords = async (
+  locationId?: string
+): Promise<VaccineRecord[]> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  const normalizeRecord = (record: unknown): VaccineRecord | null => {
+    const r = record as Record<string, unknown>;
+    const properties = (r.properties ?? {}) as Record<string, unknown>;
+    
+    // Check for pending status - check both field name formats
+    const status = properties.status || properties['custom_objects.vaccine_records.status'];
+    if (!status) {
+      return null;
+    }
+    
+    const statusValue = typeof status === 'string' ? status : String(status);
+    const normalizedStatus = statusValue.trim().toLowerCase();
+    
+    if (normalizedStatus !== 'pending') {
+      return null;
+    }
+    
+    // Normalize the properties to use simple field names
+    const normalizedProperties: VaccineRecord['properties'] = {
+      ...properties,
+      status: statusValue,
+      type: (properties.type || properties['custom_objects.vaccine_records.type']) as string | undefined,
+      vaccine_date: (properties.vaccine_date || properties['custom_objects.vaccine_records.vaccine_date']) as string | undefined,
+      expiration_date: (properties.expiration_date || properties['custom_objects.vaccine_records.expiration_date']) as string | undefined,
+      document: (properties.document || properties['custom_objects.vaccine_records.document']) as string | undefined,
+      notes: (properties.notes || properties['custom_objects.vaccine_records.notes']) as string | undefined
+    };
+    
+    return {
+      id: typeof r.id === 'string' ? r.id : typeof r._id === 'string' ? r._id : '',
+      properties: normalizedProperties,
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : undefined,
+      updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : undefined
+    } as VaccineRecord;
+  };
+
+  try {
+    const allPendingRecords: VaccineRecord[] = [];
+    let hasMore = true;
+    const pageLimit = 500; // API maximum limit
+    let searchAfter: string[] = [];
+    let totalFetched = 0;
+    let pageCount = 0;
+
+    console.log('[Vaccine Search] Starting paginated search for pending vaccine records...');
+
+    // Paginate through all records using searchAfter (cursor-based pagination)
+    // Try multiple query strategies to get all records
+    const queryStrategies = [
+      'a',      // Single letter to match many types
+      'test',   // Common vaccine term
+      'vaccine', // Another common term
+      'shot',   // Another common term
+    ];
+    
+    let queryIndex = 0;
+    let currentQuery = queryStrategies[0];
+
+    while (hasMore) {
+      try {
+        const response = await axiosInstance.post(
+          '/objects/custom_objects.vaccine_records/records/search',
+          {
+            locationId: resolvedLocationId,
+            page: 1, // Keep page at 1 when using searchAfter
+            pageLimit: pageLimit,
+            query: currentQuery,
+            searchAfter: searchAfter
+          }
+        );
+
+        const records = response.data?.records ?? response.data?.data?.records ?? [];
+        
+        // If no records returned and we haven't tried all query strategies, try next one
+        if (records.length === 0 && queryIndex < queryStrategies.length - 1 && searchAfter.length === 0) {
+          queryIndex++;
+          currentQuery = queryStrategies[queryIndex];
+          console.log(`[Vaccine Search] No records with query "${queryStrategies[queryIndex - 1]}", trying "${currentQuery}"...`);
+          continue;
+        }
+        
+        totalFetched += records.length;
+        pageCount++;
+
+        // Filter and normalize records
+        const batchPending = records
+          .map(normalizeRecord)
+          .filter((record): record is VaccineRecord => record !== null);
+
+        allPendingRecords.push(...batchPending);
+
+        console.log(`[Vaccine Search] Batch ${pageCount} (query: "${currentQuery}"): Fetched ${records.length} records, ${batchPending.length} pending (Total pending so far: ${allPendingRecords.length})`);
+
+        // Check if there are more records to fetch
+        // If we got fewer than pageLimit records, we've reached the end
+        if (records.length < pageLimit) {
+          hasMore = false;
+          console.log(`[Vaccine Search] Reached end of records (got ${records.length}, expected ${pageLimit})`);
+        } else {
+          // Use searchAfter for cursor-based pagination
+          // The searchAfter should contain the ID of the last record from the previous page
+          const lastRecord = records[records.length - 1];
+          if (lastRecord) {
+            const lastId = typeof lastRecord.id === 'string' ? lastRecord.id : typeof (lastRecord as Record<string, unknown>)._id === 'string' ? (lastRecord as Record<string, unknown>)._id : null;
+            if (lastId) {
+              searchAfter = [lastId];
+              console.log(`[Vaccine Search] Continuing pagination with searchAfter: ${lastId}`);
+            } else {
+              console.warn('[Vaccine Search] Could not find ID in last record, stopping pagination');
+              hasMore = false;
+            }
+          } else {
+            console.warn('[Vaccine Search] No last record found, stopping pagination');
+            hasMore = false;
+          }
+          
+          // Safety limit: stop after 50 batches (25,000 records) to prevent infinite loops
+          if (pageCount >= 50) {
+            console.warn('[Vaccine Search] Reached safety limit of 50 batches. Stopping pagination.');
+            hasMore = false;
+          }
+        }
+      } catch (batchError: any) {
+        console.error(`[Vaccine Search] Error in batch ${pageCount + 1}:`, batchError);
+        console.error('[Vaccine Search] Error response:', batchError.response?.data);
+        
+        // If it's a 500 error (API issue with searchAfter), return what we have so far
+        if (batchError.response?.status === 500 && allPendingRecords.length > 0) {
+          console.warn(`[Vaccine Search] API returned 500 error on pagination. Returning ${allPendingRecords.length} pending records found so far.`);
+          console.warn('[Vaccine Search] Note: There may be more pending records beyond the first batch.');
+          return allPendingRecords;
+        }
+        
+        // If it's a 400 error and we haven't tried all query strategies, try next one
+        if (batchError.response?.status === 400 && queryIndex < queryStrategies.length - 1 && searchAfter.length === 0) {
+          queryIndex++;
+          currentQuery = queryStrategies[queryIndex];
+          console.log(`[Vaccine Search] Query "${queryStrategies[queryIndex - 1]}" failed, trying "${currentQuery}"...`);
+          continue;
+        }
+        
+        // If we have some records but got an error, return what we have
+        if (allPendingRecords.length > 0) {
+          console.warn(`[Vaccine Search] Error occurred but returning ${allPendingRecords.length} pending records found so far.`);
+          return allPendingRecords;
+        }
+        
+        // Otherwise, throw the error
+        throw batchError;
+      }
+    }
+
+    console.log(`[Vaccine Search] Completed: Fetched ${totalFetched} total records across ${pageCount} batches, found ${allPendingRecords.length} pending`);
+    
+    return allPendingRecords;
+  } catch (error: any) {
+    console.error('Error searching pending vaccine records:', error);
+    console.error('Error details:', {
+      message: error.message,
+      response: error.response?.data,
+      status: error.response?.status,
+      requestUrl: error.config?.url,
+      requestData: error.config?.data
+    });
+    
+    if (error.response?.status === 404) {
+      return [];
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Update vaccine record status
  * Uses API version 2021-07-28
  * Endpoint: PUT /objects/custom_objects.vaccine_records/records/{recordId}
+ * 
+ * Note: The API requires the full field key format: custom_objects.vaccine_records.status
  */
-export const updateVaccineApproval = async (
+export const updateVaccineStatus = async (
   vaccineRecordId: string,
-  approved: boolean,
+  status: string,
   locationId?: string
 ): Promise<{ succeeded: boolean }> => {
   const axiosInstance = getAuthenticatedAxios();
@@ -2689,13 +3012,17 @@ export const updateVaccineApproval = async (
   }
 
   try {
-    await axiosInstance.put(
+    // Try both field key formats - API may accept either 'status' or 'custom_objects.vaccine_records.status'
+    // Based on pet record patterns, try simple field name first
+    const requestBody = {
+      properties: {
+        status: status
+      }
+    };
+
+    const response = await axiosInstance.put(
       `/objects/custom_objects.vaccine_records/records/${vaccineRecordId}`,
-      {
-        properties: {
-          approved: approved
-        }
-      },
+      requestBody,
       {
         params: {
           locationId: resolvedLocationId
@@ -2705,14 +3032,72 @@ export const updateVaccineApproval = async (
 
     return { succeeded: true };
   } catch (error: any) {
-    console.error('Error updating vaccine approval:', error);
+    console.error('Error updating vaccine status:', error);
+    console.error('Error details:', {
+      message: error.message,
+      response: error.response?.data,
+      status: error.response?.status,
+      vaccineRecordId,
+      statusValue: status,
+      requestBody: {
+        properties: {
+          status: status
+        }
+      }
+    });
+    
+    // If simple field name fails with 400, try full field key format
+    if (error.response?.status === 400) {
+      try {
+        console.log('[Vaccine Update] Retrying with full field key format...');
+        const retryBody = {
+          properties: {
+            'custom_objects.vaccine_records.status': status
+          }
+        };
+        
+        await axiosInstance.put(
+          `/objects/custom_objects.vaccine_records/records/${vaccineRecordId}`,
+          retryBody,
+          {
+            params: {
+              locationId: resolvedLocationId
+            }
+          }
+        );
+        
+        return { succeeded: true };
+      } catch (retryError: any) {
+        console.error('Retry with full field key also failed:', retryError.response?.data);
+        const errorMessage = retryError.response?.data?.message || 
+                            retryError.response?.data?.error ||
+                            'Failed to update vaccine status';
+        throw new Error(`Failed to update vaccine status: ${errorMessage}`);
+      }
+    }
     
     if (error.response?.status === 404) {
       throw new Error('Vaccine record not found');
     }
     
-    throw error;
+    const errorMessage = error.response?.data?.message || 
+                        error.response?.data?.error ||
+                        'Failed to update vaccine status';
+    throw new Error(`Failed to update vaccine status: ${errorMessage}`);
   }
+};
+
+/**
+ * Update vaccine record approval status (legacy function, kept for compatibility)
+ * Uses API version 2021-07-28
+ * Endpoint: PUT /objects/custom_objects.vaccine_records/records/{recordId}
+ */
+export const updateVaccineApproval = async (
+  vaccineRecordId: string,
+  approved: boolean,
+  locationId?: string
+): Promise<{ succeeded: boolean }> => {
+  return updateVaccineStatus(vaccineRecordId, approved ? 'Completed' : 'Rejected', locationId);
 };
 
 /**

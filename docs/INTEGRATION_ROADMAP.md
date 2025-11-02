@@ -568,3 +568,4 @@ This roadmap prioritizes endpoints that directly impact daily staff operations. 
 The focus remains on making the staff platform a comprehensive, user-friendly interface for managing appointments, customers, pets, and daily workflows without requiring staff to access GoHighLevel directly.
 
 
+

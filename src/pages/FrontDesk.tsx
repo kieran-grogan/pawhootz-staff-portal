@@ -38,6 +38,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import CancelIcon from '@mui/icons-material/Cancel';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import CollectionsIcon from '@mui/icons-material/Collections';
+import VaccinesIcon from '@mui/icons-material/Vaccines';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { IconButton, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
 import { format, endOfDay, startOfDay } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
@@ -59,6 +61,7 @@ import PhotoGallery from '@/components/PhotoGallery';
 import PetRecordModal from '@/components/PetRecordModal';
 import ContactProfileCard from '@/components/ContactProfileCard';
 import ContactFormModal from '@/components/ContactFormModal';
+import VaccineApprovalModal from '@/components/VaccineApprovalModal';
 import {
   ContactNote,
   Pet,
@@ -69,7 +72,8 @@ import {
   getContactNotes,
   getContactPetAssociations,
   getPetRecord,
-  ContactSearchResult
+  ContactSearchResult,
+  searchPendingVaccineRecords
 } from '@/services/staff-api.service';
 
 interface FrontDeskAppointment {
@@ -214,6 +218,9 @@ const FrontDeskPage: React.FC = () => {
   const [addPetModal, setAddPetModal] = useState<{ contactId: string; contactName: string } | null>(null);
   const [contactProfileCard, setContactProfileCard] = useState<ContactSearchResult | null>(null);
   const [newContactModalOpen, setNewContactModalOpen] = useState(false);
+  const [vaccineApprovalModalOpen, setVaccineApprovalModalOpen] = useState(false);
+  const [pendingVaccineCount, setPendingVaccineCount] = useState<number | null>(null);
+  const [loadingVaccineCount, setLoadingVaccineCount] = useState(false);
 
   const [activeSection, setActiveSection] = useState<'boarding' | 'queue'>('queue');
 
@@ -377,6 +384,32 @@ const FrontDeskPage: React.FC = () => {
 
     return () => window.clearInterval(interval);
   }, [loadAppointments]);
+
+  const loadPendingVaccineCount = useCallback(async () => {
+    if (!locationId) {
+      return;
+    }
+
+    setLoadingVaccineCount(true);
+    try {
+      const pendingVaccines = await searchPendingVaccineRecords(locationId);
+      setPendingVaccineCount(pendingVaccines.length);
+    } catch (err) {
+      console.error('Failed to load pending vaccine count', err);
+      setPendingVaccineCount(null);
+    } finally {
+      setLoadingVaccineCount(false);
+    }
+  }, [locationId]);
+
+  useEffect(() => {
+    loadPendingVaccineCount();
+    const interval = window.setInterval(() => {
+      loadPendingVaccineCount();
+    }, 1000 * 60 * 5); // Refresh every 5 minutes
+
+    return () => window.clearInterval(interval);
+  }, [loadPendingVaccineCount]);
 
   const handleStatusChange = useCallback(async (
     appointment: FrontDeskAppointment,
@@ -932,6 +965,61 @@ const FrontDeskPage: React.FC = () => {
                 >
                   Refresh
                 </Button>
+                <Button
+                  variant={pendingVaccineCount !== null && pendingVaccineCount > 0 ? 'contained' : 'outlined'}
+                  onClick={() => setVaccineApprovalModalOpen(true)}
+                  startIcon={
+                    pendingVaccineCount !== null && pendingVaccineCount === 0 ? (
+                      <CheckCircleIcon />
+                    ) : (
+                      <VaccinesIcon />
+                    )
+                  }
+                  sx={{
+                    bgcolor:
+                      pendingVaccineCount !== null && pendingVaccineCount > 0
+                        ? whiteOverlay(0.28)
+                        : whiteOverlay(0.16),
+                    color: theme.palette.common.white,
+                    borderColor: whiteOverlay(0.25),
+                    fontWeight: 600,
+                    position: 'relative',
+                    '&:hover': {
+                      bgcolor:
+                        pendingVaccineCount !== null && pendingVaccineCount > 0
+                          ? whiteOverlay(0.35)
+                          : whiteOverlay(0.24),
+                      borderColor: whiteOverlay(0.35)
+                    }
+                  }}
+                >
+                  {loadingVaccineCount
+                    ? 'Loading...'
+                    : pendingVaccineCount !== null && pendingVaccineCount > 0
+                      ? `Vaccines (${pendingVaccineCount})`
+                      : 'Vaccines'}
+                  {pendingVaccineCount !== null && pendingVaccineCount > 0 && (
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -4,
+                        width: 20,
+                        height: 20,
+                        borderRadius: '50%',
+                        bgcolor: 'error.main',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        border: `2px solid ${theme.palette.common.white}`
+                      }}
+                    >
+                      <Typography variant="caption" sx={{ color: 'white', fontWeight: 700, fontSize: '0.7rem' }}>
+                        {pendingVaccineCount > 99 ? '99+' : pendingVaccineCount}
+                      </Typography>
+                    </Box>
+                  )}
+                </Button>
               </Stack>
             </Stack>
 
@@ -1318,6 +1406,14 @@ const FrontDeskPage: React.FC = () => {
           });
           setNewContactModalOpen(false);
           loadAppointments();
+        }}
+      />
+
+      <VaccineApprovalModal
+        open={vaccineApprovalModalOpen}
+        onClose={() => setVaccineApprovalModalOpen(false)}
+        onVaccineUpdated={() => {
+          loadPendingVaccineCount();
         }}
       />
     </Box>

@@ -13,7 +13,7 @@ import { OrganizationConfig } from '../types';
 
 const defaultConfig: OrganizationConfig = {
   // Core IDs
-  locationId: '', // Will be populated from environment or OAuth
+  locationId: 'dSMazNc3NkiqdkOVHX1x', // From calendar data
   petObjectKey: 'custom_objects.pets',
   contactPetAssociationId: '6906285c6217e8b47daf7816', // Contact-Pet association ID (contact_custom_pets)
   petVaccineAssociationId: '67ffe69c0812c47e40553e11', // Pet-Vaccine association ID
@@ -49,12 +49,156 @@ const defaultConfig: OrganizationConfig = {
   },
   
   // Calendar Configuration
-  // TODO: Populate with actual calendar configurations from your GHL instance
-  calendars: [],
+  calendars: [
+    {
+      id: '2jS7FYsXyOshXxpX5J6c',
+      name: 'Grooming Services',
+      type: 'grooming',
+      locationId: 'dSMazNc3NkiqdkOVHX1x',
+      groupId: '',
+      openHours: [
+        {
+          daysOfTheWeek: [1], // Monday
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        },
+        {
+          daysOfTheWeek: [2], // Tuesday
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        },
+        {
+          daysOfTheWeek: [3], // Wednesday
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        },
+        {
+          daysOfTheWeek: [4], // Thursday
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        },
+        {
+          daysOfTheWeek: [5], // Friday
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: '7hyrkK7mA50HpCLSF26M',
+      name: 'Daycare Services',
+      type: 'daycare',
+      locationId: 'dSMazNc3NkiqdkOVHX1x',
+      groupId: 'ppNrVWlTVUGdhOi5keXr',
+      openHours: [
+        {
+          daysOfTheWeek: [1, 2, 3, 4, 5],
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'CF8Gkj4eaAgN39OoNWRW',
+      name: 'Lodging/Boarding Services',
+      type: 'boarding',
+      locationId: 'dSMazNc3NkiqdkOVHX1x',
+      groupId: 'lGffsFMpDaKZ5jK38i5I',
+      openHours: [
+        {
+          daysOfTheWeek: [1, 2, 3, 4, 5],
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'MA0W4wnBbfz1Xgcj97CU',
+      name: 'Training Services',
+      type: 'training',
+      locationId: 'dSMazNc3NkiqdkOVHX1x',
+      groupId: '',
+      openHours: [
+        {
+          daysOfTheWeek: [1, 2, 3, 4, 5],
+          hours: [
+            {
+              openHour: 8,
+              openMinute: 0,
+              closeHour: 17,
+              closeMinute: 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
   
   // Calendar Groups
-  // TODO: Populate with actual calendar group configurations
-  calendarGroups: []
+  calendarGroups: [
+    // TODO: Add calendar group configurations if needed
+    // Example: { id: 'ppNrVWlTVUGdhOi5keXr', name: 'Daycare Yard', slug: 'daycare-yard', isActive: true }
+  ],
+  
+  // Grooming Calendar Mappings
+  // Maps grooming time to calendar IDs for automatic calendar selection
+  // NOTE: Currently only one grooming calendar exists (1-hour slot duration)
+  // You may need to create separate calendars for 2-hour and 3-hour grooming times
+  // or use the same calendar for all grooming appointments
+  groomingCalendars: {
+    // 1-hour grooming calendar (slotDuration: 1 hour)
+    oneHour: '2jS7FYsXyOshXxpX5J6c',
+    // TODO: Add calendar IDs for 2-hour and 3-hour grooming when available
+    // twoHours: 'calendar-id-for-2-hour-grooming',
+    // threeHours: 'calendar-id-for-3-hour-grooming'
+    
+    // TEMPORARY: If you want to use the same calendar for all grooming times,
+    // uncomment the lines below:
+    // twoHours: '2jS7FYsXyOshXxpX5J6c',
+    // threeHours: '2jS7FYsXyOshXxpX5J6c'
+  }
 };
 
 export default defaultConfig;

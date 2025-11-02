@@ -1,0 +1,120 @@
+{
+    "object": {
+      "id": "68dd7b35450c11e185043cbb",
+      "labels": {
+        "singular": "Vaccine Record",
+        "plural": "Vaccine Records"
+      },
+      "description": "",
+      "requiredProperties": [
+        "custom_objects.vaccine_records.type"
+      ],
+      "searchableProperties": [
+        "custom_objects.vaccine_records.type"
+      ],
+      "primaryDisplayProperty": "custom_objects.vaccine_records.type",
+      "key": "custom_objects.vaccine_records",
+      "uniqueProperties": [],
+      "locationId": "dSMazNc3NkiqdkOVHX1x",
+      "updatedAt": "2025-10-01T19:04:21.967Z",
+      "createdAt": "2025-10-01T19:04:21.967Z",
+      "icon": {
+        "class": "mdi:shot",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100%\" height=\"100%\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"m11.15 15.18l-1.42-1.41l1.42-1.42l1.41 1.42l1.41-1.42l-1.41-1.41l1.41-1.41l1.42 1.41l1.41-1.41l-2.83-2.83l-7.07 7.07l2.83 2.83zM3.08 19l3.12-3.11l-2.12-2.12l9.89-9.9L16.1 6l1.4-1.42l-1.4-1.42l1.4-1.41L21.75 6l-1.41 1.4L18.92 6L17.5 7.4l2.13 2.13l-9.9 9.89l-2.12-2.12l-4.53 4.54z\"/></svg>"
+      },
+      "type": "USER_DEFINED"
+    },
+    "fields": [
+      {
+        "id": "WhaaN1uHhNuEW7XpfFUy",
+        "standard": false,
+        "locationId": "dSMazNc3NkiqdkOVHX1x",
+        "fieldKey": "custom_objects.vaccine_records.type",
+        "name": "Type",
+        "dataType": "TEXT",
+        "position": 50,
+        "originId": "PESMWVR6WBu5lwMFc25J",
+        "parentId": "nedfPS1BbAbOmMI7Nx6S",
+        "objectKey": "custom_objects.vaccine_records",
+        "dateAdded": "2025-10-01T19:04:21.906Z",
+        "dateUpdated": "2025-10-01T19:04:21.906Z"
+      },
+      {
+        "id": "biBiK8X2jsGcGlu0W8Ny",
+        "standard": false,
+        "locationId": "dSMazNc3NkiqdkOVHX1x",
+        "fieldKey": "custom_objects.vaccine_records.status",
+        "name": "Status ",
+        "dataType": "TEXT",
+        "position": 100,
+        "showInForms": true,
+        "originId": "qRr08RUL9PmZBQaXCYEF",
+        "parentId": "nedfPS1BbAbOmMI7Nx6S",
+        "objectKey": "custom_objects.vaccine_records",
+        "dateAdded": "2025-10-01T19:04:21.906Z",
+        "dateUpdated": "2025-10-01T19:04:21.906Z"
+      },
+      {
+        "id": "qh0W42XMcchCJXQ1uKBW",
+        "standard": false,
+        "locationId": "dSMazNc3NkiqdkOVHX1x",
+        "fieldKey": "custom_objects.vaccine_records.vaccine_date",
+        "name": "Vaccine Date",
+        "dataType": "DATE",
+        "position": 150,
+        "showInForms": true,
+        "originId": "rnyzge8VYGPLIA1zhAvg",
+        "parentId": "nedfPS1BbAbOmMI7Nx6S",
+        "objectKey": "custom_objects.vaccine_records",
+        "dateAdded": "2025-10-01T19:04:21.907Z",
+        "dateUpdated": "2025-10-01T19:04:21.907Z"
+      },
+      {
+        "id": "oXIe14JhsPnS0Etkm9kK",
+        "standard": false,
+        "locationId": "dSMazNc3NkiqdkOVHX1x",
+        "fieldKey": "custom_objects.vaccine_records.expiration_date",
+        "name": "Expiration Date",
+        "dataType": "DATE",
+        "position": 200,
+        "showInForms": true,
+        "originId": "6f4B2uFGMhXXmgzPmUoS",
+        "parentId": "nedfPS1BbAbOmMI7Nx6S",
+        "objectKey": "custom_objects.vaccine_records",
+        "dateAdded": "2025-10-01T19:04:21.907Z",
+        "dateUpdated": "2025-10-01T19:04:21.907Z"
+      },
+      {
+        "id": "E3gFLIMOOUMoKFa5P6VE",
+        "standard": false,
+        "locationId": "dSMazNc3NkiqdkOVHX1x",
+        "fieldKey": "custom_objects.vaccine_records.document",
+        "name": "Document",
+        "dataType": "FILE_UPLOAD",
+        "position": 250,
+        "showInForms": true,
+        "originId": "NYTAUuvL6e4GskTYucE7",
+        "parentId": "nedfPS1BbAbOmMI7Nx6S",
+        "objectKey": "custom_objects.vaccine_records",
+        "dateAdded": "2025-10-01T19:04:21.907Z",
+        "dateUpdated": "2025-10-01T19:04:21.907Z"
+      },
+      {
+        "id": "BLPIEvqSCzp3NE8q0tV7",
+        "standard": false,
+        "locationId": "dSMazNc3NkiqdkOVHX1x",
+        "fieldKey": "custom_objects.vaccine_records.notes",
+        "name": "Notes",
+        "dataType": "LARGE_TEXT",
+        "position": 300,
+        "showInForms": true,
+        "originId": "2amGpjnsWGK60xa3tBn3",
+        "parentId": "nedfPS1BbAbOmMI7Nx6S",
+        "objectKey": "custom_objects.vaccine_records",
+        "dateAdded": "2025-10-01T19:04:21.908Z",
+        "dateUpdated": "2025-10-01T19:04:21.908Z"
+      }
+    ],
+    "cache": true,
+    "traceId": "af946dd8-4b6f-447a-b53b-2928bd5f6e6d"
+  }

@@ -46,6 +46,7 @@ import {
 import PetRecordModal from '@/components/PetRecordModal';
 import { getLocationId } from '@/services/oauth.service';
 import config from '@/config';
+import { Z_INDEX } from '@/utils/zIndex';
 
 // Helper function to format snake_case keys into readable labels
 const formatKey = (key: string): string => {
@@ -499,6 +500,23 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
       maxWidth="md"
       scroll="paper"
       aria-labelledby="pet-profile-title"
+      disableEnforceFocus
+      disableAutoFocus
+      sx={{
+        zIndex: Z_INDEX.PET_PROFILE_MODAL,
+        '& .MuiDialog-paper': {
+          zIndex: Z_INDEX.PET_PROFILE_MODAL
+        }
+      }}
+      slotProps={{
+        backdrop: {
+          sx: {
+            zIndex: Z_INDEX.PET_PROFILE_MODAL_BACKDROP,
+            pointerEvents: 'auto' // Ensure backdrop can receive clicks for closing
+          },
+          onClick: onClose // Explicitly handle backdrop click
+        }
+      }}
     >
       <DialogTitle
         id="pet-profile-title"
@@ -626,6 +644,16 @@ const PetProfileModal: React.FC<PetProfileModalProps> = ({
         open={deleteConfirmOpen}
         onClose={() => !deleting && setDeleteConfirmOpen(false)}
         aria-labelledby="delete-pet-dialog-title"
+        sx={{
+          zIndex: Z_INDEX.NESTED_MODAL
+        }}
+        slotProps={{
+          backdrop: {
+            sx: {
+              zIndex: Z_INDEX.NESTED_MODAL_BACKDROP
+            }
+          }
+        }}
       >
         <ConfirmDialogTitle id="delete-pet-dialog-title">
           Delete Pet?

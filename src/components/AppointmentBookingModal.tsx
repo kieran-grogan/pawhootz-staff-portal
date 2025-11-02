@@ -32,21 +32,25 @@ import {
   getPetRecord,
   ContactSearchResult,
   Pet,
-  CreateCalendarEventOptions
+  CreateCalendarEventOptions,
+  validatePetGroomingFields,
+  calculateGroomingTime,
+  getCalendarIdForGroomingTime,
+  updatePetRecord,
+  Calendar
 } from '@/services/staff-api.service';
 import { getLocationId } from '@/services/oauth.service';
-
-interface Calendar {
-  id: string;
-  name: string;
-  eventColor?: string;
-  [key: string]: unknown;
-}
+import { Z_INDEX } from '@/utils/zIndex';
+import PetRecordModal from './PetRecordModal';
 
 interface AppointmentBookingModalProps {
   open: boolean;
   onClose: () => void;
   onAppointmentCreated?: () => void;
+  // Pre-selected values (for booking from pet card)
+  initialContactId?: string;
+  initialContactName?: string;
+  initialPetIds?: string[];
 }
 
 type BookingStep = 'customer' | 'details' | 'datetime' | 'review';
@@ -54,7 +58,10 @@ type BookingStep = 'customer' | 'details' | 'datetime' | 'review';
 const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
   open,
   onClose,
-  onAppointmentCreated
+  onAppointmentCreated,
+  initialContactId,
+  initialContactName,
+  initialPetIds = []
 }) => {
   const [activeStep, setActiveStep] = useState<BookingStep>('customer');
   const [loading, setLoading] = useState(false);
@@ -73,8 +80,30 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
   const [selectedStartTime, setSelectedStartTime] = useState<string>('09:00');
   const [durationHours, setDurationHours] = useState<number>(1);
   const [durationMinutes, setDurationMinutes] = useState<number>(0);
+  
+  // Pet info modal state
+  const [petInfoModalOpen, setPetInfoModalOpen] = useState(false);
+  const [petNeedingInfo, setPetNeedingInfo] = useState<Pet | null>(null);
+  const [validatedPets, setValidatedPets] = useState<Pet[]>([]);
 
   const locationId = getLocationId();
+
+  // Initialize with pre-selected values when modal opens
+  useEffect(() => {
+    if (open && initialContactId && initialContactName) {
+      // Create ContactSearchResult from initial values
+      const initialContact: ContactSearchResult = {
+        id: initialContactId,
+        name: initialContactName
+      };
+      setSelectedContact(initialContact);
+      // Skip to details step since contact is pre-selected
+      setActiveStep('details');
+    } else if (open) {
+      // Reset to customer step if no initial contact
+      setActiveStep('customer');
+    }
+  }, [open, initialContactId, initialContactName]);
 
   // Load calendars when modal opens
   useEffect(() => {
@@ -83,7 +112,7 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
     }
   }, [open]);
 
-  // Load pets when contact is selected
+  // Load pets when contact is selected or initial pet IDs are provided
   useEffect(() => {
     if (selectedContact?.id && locationId) {
       loadPetsForContact(selectedContact.id);
@@ -92,6 +121,57 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
       setSelectedPetIds([]);
     }
   }, [selectedContact, locationId]);
+
+  // Auto-select pets when they're loaded and initialPetIds is provided
+  useEffect(() => {
+    if (initialPetIds.length > 0 && availablePets.length > 0 && selectedContact) {
+      // Select pets that match initialPetIds
+      const petIdsToSelect = availablePets
+        .filter(pet => initialPetIds.includes(pet.id))
+        .map(pet => pet.id);
+      
+      // Validate pet has required grooming fields
+      const selectedPet = availablePets.find(p => petIdsToSelect.includes(p.id));
+      if (selectedPet) {
+        const validation = validatePetGroomingFields(selectedPet);
+        if (!validation.isValid) {
+          // Show modal to collect missing pet information
+          setPetNeedingInfo(selectedPet);
+          setPetInfoModalOpen(true);
+          return; // Don't select yet - wait for user to complete info
+        }
+        
+        // Pet has all required fields - proceed with selection
+        setSelectedPetIds(petIdsToSelect);
+        
+        // Auto-generate title with pet names ONLY (not contact name)
+        const petNames = availablePets
+          .filter(p => petIdsToSelect.includes(p.id))
+          .map(p => p.name)
+          .join(', ');
+        setAppointmentTitle(prev => prev || petNames);
+        
+        // Calculate grooming time and set duration
+        const groomingTime = calculateGroomingTime(selectedPet);
+        setDurationHours(parseInt(groomingTime, 10));
+        setDurationMinutes(0);
+        
+        // Save grooming time to pet record if not already set
+        if (!selectedPet.time || selectedPet.time !== groomingTime) {
+          updatePetRecord(selectedPet.id, { time: groomingTime })
+            .catch(err => console.warn('Failed to save grooming time:', err));
+        }
+        
+        // Select calendar based on grooming time
+        if (calendars.length > 0) {
+          const calendarId = getCalendarIdForGroomingTime(groomingTime, calendars);
+          if (calendarId) {
+            setSelectedCalendarId(calendarId);
+          }
+        }
+      }
+    }
+  }, [availablePets, initialPetIds, selectedContact, calendars]);
 
   const loadCalendars = async () => {
     try {
@@ -144,23 +224,148 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
   const handleContactSelect = (contact: ContactSearchResult) => {
     setSelectedContact(contact);
     setError(null);
+  };
+  
+  // Handle pet selection - validate grooming fields and update title
+  const handlePetSelection = async (petId: string) => {
+    const pet = availablePets.find(p => p.id === petId);
+    if (!pet) return;
     
-    // Auto-generate title if contact has name
-    if (!appointmentTitle && contact.name) {
-      const petNames = availablePets
-        .filter(p => selectedPetIds.includes(p.id))
+    const wasSelected = selectedPetIds.includes(petId);
+    
+    if (wasSelected) {
+      // Deselect pet
+      setSelectedPetIds(prev => prev.filter(id => id !== petId));
+      // Update title
+      const remainingPets = availablePets.filter(p => 
+        selectedPetIds.filter(id => id !== petId).includes(p.id)
+      );
+      const petNames = remainingPets.map(p => p.name).join(', ');
+      setAppointmentTitle(petNames || '');
+    } else {
+      // Validate pet has required grooming fields
+      const validation = validatePetGroomingFields(pet);
+      if (!validation.isValid) {
+        // Show modal to collect missing pet information
+        setPetNeedingInfo(pet);
+        setPetInfoModalOpen(true);
+        return;
+      }
+      
+      // Select pet
+      setSelectedPetIds(prev => [...prev, petId]);
+      
+      // Update title with pet name (not contact name)
+      const petNames = [...availablePets.filter(p => selectedPetIds.includes(p.id)), pet]
         .map(p => p.name)
         .join(', ');
-      setAppointmentTitle(petNames ? `${contact.name} - ${petNames}` : contact.name);
+      setAppointmentTitle(petNames);
+      
+      // Calculate grooming time and update duration/calendar
+      const groomingTime = calculateGroomingTime(pet);
+      setDurationHours(parseInt(groomingTime, 10));
+      setDurationMinutes(0);
+      
+      // Save grooming time to pet record if not already set
+      if (!pet.time || pet.time !== groomingTime) {
+        try {
+          await updatePetRecord(pet.id, { time: groomingTime });
+        } catch (err) {
+          console.warn('Failed to save grooming time to pet record:', err);
+          // Don't block the flow if this fails
+        }
+      }
+      
+      // Select calendar based on grooming time
+      if (calendars.length > 0) {
+        const calendarId = getCalendarIdForGroomingTime(groomingTime, calendars);
+        if (calendarId) {
+          setSelectedCalendarId(calendarId);
+        }
+      }
     }
   };
+  
+  // Handle pet info saved - reload pet and continue selection
+  const handlePetInfoSaved = async () => {
+    if (petNeedingInfo) {
+      try {
+        // Reload pet record
+        const updatedPet = await getPetRecord(petNeedingInfo.id);
+        // Update available pets
+        setAvailablePets(prev => 
+          prev.map(p => p.id === updatedPet.id ? updatedPet : p)
+        );
+        
+        // Validate again
+        const validation = validatePetGroomingFields(updatedPet);
+        if (validation.isValid) {
+          // Continue with selection
+          handlePetSelection(petNeedingInfo.id);
+        }
+      } catch (err) {
+        console.error('Error reloading pet:', err);
+        setError('Failed to reload pet information. Please try again.');
+      }
+    }
+    setPetInfoModalOpen(false);
+    setPetNeedingInfo(null);
+  };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (activeStep === 'customer') {
       if (!selectedContact) {
         setError('Please select a customer');
         return;
       }
+      
+      // If pets are selected, validate they have required grooming fields
+      if (selectedPetIds.length > 0) {
+        const invalidPets = availablePets.filter(pet => 
+          selectedPetIds.includes(pet.id) && !validatePetGroomingFields(pet).isValid
+        );
+        
+        if (invalidPets.length > 0) {
+          // Show modal for first invalid pet
+          setPetNeedingInfo(invalidPets[0]);
+          setPetInfoModalOpen(true);
+          return;
+        }
+        
+        // Calculate grooming time and update duration/calendar
+        const selectedPet = availablePets.find(p => selectedPetIds.includes(p.id));
+        if (selectedPet) {
+          const groomingTime = calculateGroomingTime(selectedPet);
+          setDurationHours(parseInt(groomingTime, 10));
+          setDurationMinutes(0);
+          
+          // Save grooming time to pet record if not already set
+          if (!selectedPet.time || selectedPet.time !== groomingTime) {
+            try {
+              await updatePetRecord(selectedPet.id, { time: groomingTime });
+            } catch (err) {
+              console.warn('Failed to save grooming time to pet record:', err);
+              // Don't block the flow if this fails
+            }
+          }
+          
+          // Select calendar based on grooming time
+          if (calendars.length > 0) {
+            const calendarId = getCalendarIdForGroomingTime(groomingTime, calendars);
+            if (calendarId) {
+              setSelectedCalendarId(calendarId);
+            }
+          }
+          
+          // Update title with pet name only
+          const petNames = availablePets
+            .filter(p => selectedPetIds.includes(p.id))
+            .map(p => p.name)
+            .join(', ');
+          setAppointmentTitle(petNames);
+        }
+      }
+      
       setActiveStep('details');
     } else if (activeStep === 'details') {
       if (!selectedCalendarId) {
@@ -171,6 +376,20 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
         setError('Please enter an appointment title');
         return;
       }
+      
+      // Validate selected pets have required grooming fields
+      if (selectedPetIds.length > 0) {
+        const invalidPets = availablePets.filter(pet => 
+          selectedPetIds.includes(pet.id) && !validatePetGroomingFields(pet).isValid
+        );
+        
+        if (invalidPets.length > 0) {
+          setPetNeedingInfo(invalidPets[0]);
+          setPetInfoModalOpen(true);
+          return;
+        }
+      }
+      
       setActiveStep('datetime');
     } else if (activeStep === 'datetime') {
       setActiveStep('review');
@@ -281,6 +500,23 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
       fullWidth
       maxWidth="md"
       aria-labelledby="appointment-booking-title"
+      disableEnforceFocus
+      disableAutoFocus
+      sx={{
+        zIndex: Z_INDEX.NESTED_MODAL,
+        '& .MuiDialog-paper': {
+          zIndex: Z_INDEX.NESTED_MODAL
+        }
+      }}
+      slotProps={{
+        backdrop: {
+          sx: {
+            zIndex: Z_INDEX.NESTED_MODAL_BACKDROP,
+            pointerEvents: 'auto'
+          },
+          onClick: handleClose
+        }
+      }}
     >
       <DialogTitle
         id="appointment-booking-title"
@@ -366,7 +602,7 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                   value={selectedCalendarId}
                   onChange={(e) => setSelectedCalendarId(e.target.value)}
                   label="Calendar"
-                  disabled={loading}
+                  disabled={loading || selectedPetIds.length > 0} // Disable if pet is selected (auto-selected)
                 >
                   {calendars.map((calendar) => (
                     <MenuItem key={calendar.id} value={calendar.id}>
@@ -389,6 +625,11 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                 {!selectedCalendarId && (
                   <FormHelperText>Please select a calendar</FormHelperText>
                 )}
+                {selectedPetIds.length > 0 && (
+                  <FormHelperText>
+                    Calendar is automatically selected based on pet grooming time
+                  </FormHelperText>
+                )}
               </FormControl>
 
               <TextField
@@ -397,8 +638,10 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                 value={appointmentTitle}
                 onChange={(e) => setAppointmentTitle(e.target.value)}
                 required
-                disabled={loading}
-                helperText="e.g., Grooming - Max, Boarding - Bella"
+                disabled={loading || selectedPetIds.length > 0} // Disable if pet is selected (auto-generated)
+                helperText={selectedPetIds.length > 0 
+                  ? "Title is automatically generated from pet name(s)" 
+                  : "e.g., Grooming - Max, Boarding - Bella"}
               />
 
               {availablePets.length > 0 && (
@@ -411,13 +654,7 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                       <Chip
                         key={pet.id}
                         label={pet.name}
-                        onClick={() => {
-                          setSelectedPetIds((prev) =>
-                            prev.includes(pet.id)
-                              ? prev.filter((id) => id !== pet.id)
-                              : [...prev, pet.id]
-                          );
-                        }}
+                        onClick={() => handlePetSelection(pet.id)}
                         color={selectedPetIds.includes(pet.id) ? 'primary' : 'default'}
                         variant={selectedPetIds.includes(pet.id) ? 'filled' : 'outlined'}
                       />
@@ -491,7 +728,7 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                       value={durationHours}
                       onChange={(e) => setDurationHours(Number(e.target.value))}
                       label="Hours"
-                      disabled={loading}
+                      disabled={loading || selectedPetIds.length > 0} // Disable if pet is selected (auto-calculated)
                     >
                       {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((h) => (
                         <MenuItem key={h} value={h}>
@@ -506,7 +743,7 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                       value={durationMinutes}
                       onChange={(e) => setDurationMinutes(Number(e.target.value))}
                       label="Minutes"
-                      disabled={loading}
+                      disabled={loading || selectedPetIds.length > 0} // Disable if pet is selected (auto-calculated)
                     >
                       {[0, 15, 30, 45].map((m) => (
                         <MenuItem key={m} value={m}>
@@ -515,6 +752,11 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                       ))}
                     </Select>
                   </FormControl>
+                  {selectedPetIds.length > 0 && (
+                    <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>
+                      Duration is automatically calculated from pet grooming time
+                    </Typography>
+                  )}
                 </Stack>
               </Box>
 
@@ -649,6 +891,29 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
           </Button>
         )}
       </DialogActions>
+      
+      {/* Pet Info Modal - for collecting missing pet grooming information */}
+      {petNeedingInfo && (
+        <PetRecordModal
+          open={petInfoModalOpen}
+          onClose={() => {
+            setPetInfoModalOpen(false);
+            setPetNeedingInfo(null);
+          }}
+          petRecordId={petNeedingInfo.id}
+          contactId={selectedContact?.id}
+          contactName={selectedContact?.name}
+          initialData={{
+            name: petNeedingInfo.name,
+            breed: petNeedingInfo.breed,
+            size: petNeedingInfo.size,
+            hairLength: petNeedingInfo.hairLength,
+            hairThickness: petNeedingInfo.hairThickness,
+            notes: petNeedingInfo.notes
+          }}
+          onPetSaved={handlePetInfoSaved}
+        />
+      )}
     </Dialog>
   );
 };
