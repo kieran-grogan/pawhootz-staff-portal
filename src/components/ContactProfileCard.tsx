@@ -45,6 +45,7 @@ import AppointmentBookingModal from './AppointmentBookingModal';
 import config from '@/config';
 import { getLocationId } from '@/services/oauth.service';
 import { Z_INDEX } from '@/utils/zIndex';
+import { formatPhoneNumber } from '@/utils/phoneUtils';
 
 interface ContactProfileCardProps {
   contact: ContactSearchResult;
@@ -279,7 +280,7 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
               {contactPhone && (
                 <Chip
                   icon={<PhoneIcon />}
-                  label={contactPhone}
+                  label={formatPhoneNumber(contactPhone)}
                   size="small"
                   variant="outlined"
                 />
@@ -349,7 +350,7 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
                               Phone
                             </Typography>
                             <Typography variant="body1" fontWeight={500}>
-                              {contactPhone}
+                              {formatPhoneNumber(contactPhone)}
                             </Typography>
                           </Box>
                         </Stack>

@@ -41,6 +41,7 @@ import {
 } from '@/services/staff-api.service';
 import { getLocationId } from '@/services/oauth.service';
 import { Z_INDEX } from '@/utils/zIndex';
+import { formatPhoneNumber } from '@/utils/phoneUtils';
 import PetRecordModal from './PetRecordModal';
 
 interface AppointmentBookingModalProps {
@@ -575,7 +576,7 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                 </Typography>
                 {selectedContact.phone && (
                   <Typography variant="body2" color="text.secondary">
-                    Phone: {selectedContact.phone}
+                    Phone: {formatPhoneNumber(selectedContact.phone)}
                   </Typography>
                 )}
                 {selectedContact.email && (
@@ -799,7 +800,7 @@ const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = ({
                 </Typography>
                 {selectedContact?.phone && (
                   <Typography variant="body2" color="text.secondary">
-                    {selectedContact.phone}
+                    {formatPhoneNumber(selectedContact.phone)}
                   </Typography>
                 )}
               </Paper>

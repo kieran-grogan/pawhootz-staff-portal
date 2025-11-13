@@ -49,6 +49,7 @@ import StatusBadge, {
   APPOINTMENT_STATUS_LABELS as statusLabel,
   AppointmentStatus
 } from '@/components/StatusBadge';
+import { formatPhoneNumber } from '@/utils/phoneUtils';
 import PetChips from '@/components/PetChips';
 import AddNoteModal from '@/components/AddNoteModal';
 import TaskDrawer from '@/components/TaskDrawer';
@@ -270,11 +271,30 @@ const FrontDeskPage: React.FC = () => {
           const title = (event as { title?: string }).title ?? calendarName ?? 'Appointment';
           const contactId = (event as { contactId?: string }).contactId;
 
-          let contactName = (event as { contactName?: string }).contactName
-            ?? (event as { contact?: { name?: string } }).contact?.name
-            ?? 'Guest';
-          let contactEmail = (event as { contact?: { email?: string } }).contact?.email;
-          let contactPhone = (event as { contact?: { phone?: string } }).contact?.phone;
+          // Extract contact name from event data - check multiple possible fields
+          const eventContact = (event as { contact?: Record<string, unknown> }).contact;
+          let contactName = (event as { contactName?: string }).contactName;
+          
+          if (!contactName && eventContact) {
+            if (typeof eventContact.name === 'string' && eventContact.name.trim()) {
+              contactName = eventContact.name.trim();
+            } else {
+              const firstName = typeof eventContact.firstName === 'string' ? eventContact.firstName.trim() : '';
+              const lastName = typeof eventContact.lastName === 'string' ? eventContact.lastName.trim() : '';
+              const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
+              if (fullName) {
+                contactName = fullName;
+              }
+            }
+          }
+          
+          // Fallback to 'Guest' only if no contact name found anywhere
+          if (!contactName) {
+            contactName = 'Guest';
+          }
+          
+          let contactEmail = eventContact && typeof eventContact.email === 'string' ? eventContact.email : undefined;
+          let contactPhone = eventContact && typeof eventContact.phone === 'string' ? eventContact.phone : undefined;
 
           let pets: Pet[] = [];
           let notes: ContactNote[] = [];
@@ -293,9 +313,19 @@ const FrontDeskPage: React.FC = () => {
 
             if (contact) {
               const contactRecord = contact as Record<string, unknown>;
-              if (typeof contactRecord.name === 'string') {
-                contactName = contactRecord.name;
+              
+              // Extract contact name - check name field first, then construct from firstName/lastName
+              if (typeof contactRecord.name === 'string' && contactRecord.name.trim()) {
+                contactName = contactRecord.name.trim();
+              } else {
+                const firstName = typeof contactRecord.firstName === 'string' ? contactRecord.firstName.trim() : '';
+                const lastName = typeof contactRecord.lastName === 'string' ? contactRecord.lastName.trim() : '';
+                const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
+                if (fullName) {
+                  contactName = fullName;
+                }
               }
+              
               if (typeof contactRecord.email === 'string') {
                 contactEmail = contactRecord.email;
               }
@@ -770,7 +800,7 @@ const FrontDeskPage: React.FC = () => {
                                       href={`tel:${appointment.contactPhone}`}
                                       clickable
                                       icon={<PhoneIcon fontSize="small" />}
-                                      label={appointment.contactPhone}
+                                      label={formatPhoneNumber(appointment.contactPhone)}
                                       variant="outlined"
                                       size="small"
                                     />

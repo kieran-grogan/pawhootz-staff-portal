@@ -22,6 +22,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import PhoneIcon from '@mui/icons-material/Phone';
 import EmailIcon from '@mui/icons-material/Email';
 import { searchContacts, ContactSearchResult } from '@/services/staff-api.service';
+import { formatPhoneNumber } from '@/utils/phoneUtils';
 
 interface ContactSearchProps {
   onContactSelect: (contact: ContactSearchResult) => void;
@@ -41,24 +42,6 @@ const getInitials = (name: string): string => {
   }
   const initials = parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
   return initials || '?';
-};
-
-const formatPhoneNumber = (phone: string): string => {
-  // Remove all non-digits
-  const cleaned = phone.replace(/\D/g, '');
-  
-  // Format as (XXX) XXX-XXXX if 10 digits
-  if (cleaned.length === 10) {
-    return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;
-  }
-  
-  // Format as +X (XXX) XXX-XXXX if 11 digits (with country code)
-  if (cleaned.length === 11 && cleaned[0] === '1') {
-    return `+1 (${cleaned.slice(1, 4)}) ${cleaned.slice(4, 7)}-${cleaned.slice(7)}`;
-  }
-  
-  // Return original if can't format
-  return phone;
 };
 
 const ContactSearch: React.FC<ContactSearchProps> = ({

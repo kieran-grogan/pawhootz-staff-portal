@@ -16,7 +16,7 @@ const defaultConfig: OrganizationConfig = {
   locationId: 'dSMazNc3NkiqdkOVHX1x', // From calendar data
   petObjectKey: 'custom_objects.pets',
   contactPetAssociationId: '6906285c6217e8b47daf7816', // Contact-Pet association ID (contact_custom_pets)
-  petVaccineAssociationId: '67ffe69c0812c47e40553e11', // Pet-Vaccine association ID
+  petVaccineAssociationId: '68dd7b36450c11e1da043cc5', // Pet-Vaccine association ID (key: "vaccine")
   
   // Custom Field IDs
   // Note: These are placeholder values - update with actual field IDs from your GHL instance

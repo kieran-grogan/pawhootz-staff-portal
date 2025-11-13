@@ -1902,6 +1902,7 @@ export const cancelAppointment = async (options: CancelAppointmentOptions): Prom
 // ============================================================================
 
 export interface UploadMediaFileOptions {
+  allowDocuments?: boolean; // If true, allows PDFs and documents in addition to images (default: true)
   name?: string;
   parentId?: string;
   hosted?: boolean;
@@ -1968,10 +1969,23 @@ export const uploadMediaFile = async (
     throw new Error(`File size exceeds 25 MB limit. File size: ${(file.size / 1024 / 1024).toFixed(2)} MB`);
   }
 
-  // Validate file type (images only)
+  // Validate file type - support both images and documents
   const validImageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-  if (!validImageTypes.includes(file.type)) {
-    throw new Error(`Invalid file type. Only image files are allowed. Received: ${file.type}`);
+  const validDocumentTypes = [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+    'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp' // Images are also valid
+  ];
+  
+  // If options.allowDocuments is true, allow document types; otherwise only images
+  const allowedTypes = options?.allowDocuments !== false ? validDocumentTypes : validImageTypes;
+  
+  if (!allowedTypes.includes(file.type)) {
+    const allowedDescription = options?.allowDocuments !== false 
+      ? 'image or document files (PDF, DOC, DOCX, images)' 
+      : 'image files';
+    throw new Error(`Invalid file type. Only ${allowedDescription} are allowed. Received: ${file.type}`);
   }
 
   try {
@@ -3098,6 +3112,155 @@ export const updateVaccineApproval = async (
   locationId?: string
 ): Promise<{ succeeded: boolean }> => {
   return updateVaccineStatus(vaccineRecordId, approved ? 'Completed' : 'Rejected', locationId);
+};
+
+/**
+ * Vaccine record data for creating a new vaccine record
+ */
+export interface CreateVaccineRecordData {
+  type: string; // Required: custom_objects.vaccine_records.type
+  status?: string; // custom_objects.vaccine_records.status (default: "Pending")
+  vaccine_date?: string; // custom_objects.vaccine_records.vaccine_date (ISO date string)
+  expiration_date?: string; // custom_objects.vaccine_records.expiration_date (ISO date string)
+  document?: string; // custom_objects.vaccine_records.document (file URL from media upload)
+  notes?: string; // custom_objects.vaccine_records.notes
+}
+
+export interface CreateVaccineRecordResponse {
+  record: {
+    id: string;
+    properties: CreateVaccineRecordData;
+    createdAt: string;
+    updatedAt: string;
+  };
+}
+
+/**
+ * Create a new vaccine record
+ * Uses API version 2021-07-28
+ * Endpoint: POST /objects/custom_objects.vaccine_records/records
+ */
+export const createVaccineRecord = async (
+  vaccineData: CreateVaccineRecordData,
+  locationId?: string
+): Promise<CreateVaccineRecordResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!vaccineData.type || !vaccineData.type.trim()) {
+    throw new Error('Vaccine type is required');
+  }
+
+  try {
+    const requestBody = {
+      properties: {
+        type: vaccineData.type.trim(),
+        status: vaccineData.status || 'Pending',
+        ...(vaccineData.vaccine_date && { vaccine_date: vaccineData.vaccine_date }),
+        ...(vaccineData.expiration_date && { expiration_date: vaccineData.expiration_date }),
+        ...(vaccineData.document && { document: vaccineData.document }),
+        ...(vaccineData.notes && { notes: vaccineData.notes })
+      },
+      locationId: resolvedLocationId
+    };
+
+    const response = await axiosInstance.post('/objects/custom_objects.vaccine_records/records', requestBody);
+
+    const responseData = response.data?.record ?? response.data;
+    
+    return {
+      record: {
+        id: responseData?.id ?? responseData?._id ?? '',
+        properties: responseData?.properties ?? vaccineData,
+        createdAt: responseData?.createdAt ?? new Date().toISOString(),
+        updatedAt: responseData?.updatedAt ?? new Date().toISOString()
+      }
+    };
+  } catch (error: any) {
+    console.error('Error creating vaccine record:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid vaccine data. Please check all fields.';
+      throw new Error(`Failed to create vaccine record: ${errorMessage}`);
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Create an association linking a pet to a vaccine record
+ * Uses API version 2021-07-28
+ * Endpoint: POST /associations/relations
+ */
+export const createPetVaccineAssociation = async (
+  petRecordId: string,
+  vaccineRecordId: string,
+  associationId: string,
+  locationId?: string
+): Promise<AssociationRelation> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId ?? getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  if (!petRecordId) {
+    throw new Error('Pet record ID is required');
+  }
+
+  if (!vaccineRecordId) {
+    throw new Error('Vaccine record ID is required');
+  }
+
+  if (!associationId) {
+    throw new Error('Association ID is required');
+  }
+
+  try {
+    const requestBody = {
+      associationId: associationId,
+      firstRecordId: petRecordId,
+      secondRecordId: vaccineRecordId,
+      locationId: resolvedLocationId
+    };
+
+    const response = await axiosInstance.post('/associations/relations', requestBody);
+
+    const responseData = response.data?.relation ?? response.data;
+    
+    return {
+      id: responseData?.id ?? responseData?._id ?? '',
+      associationId: responseData?.associationId ?? associationId,
+      firstRecordId: responseData?.firstRecordId ?? petRecordId,
+      secondRecordId: responseData?.secondRecordId ?? vaccineRecordId,
+      locationId: responseData?.locationId ?? resolvedLocationId,
+      createdAt: responseData?.createdAt,
+      updatedAt: responseData?.updatedAt
+    };
+  } catch (error: any) {
+    console.error('Error creating pet-vaccine association:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid association data.';
+      throw new Error(`Failed to create association: ${errorMessage}`);
+    }
+    
+    if (error.response?.status === 404) {
+      throw new Error('Pet record, vaccine record, or association not found.');
+    }
+    
+    throw error;
+  }
 };
 
 /**

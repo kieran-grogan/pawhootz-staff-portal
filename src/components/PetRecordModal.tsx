@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -15,14 +15,24 @@ import {
   FormControl,
   InputLabel,
   FormHelperText,
-  Stack
+  Stack,
+  Divider,
+  Chip
 } from '@mui/material';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import DeleteIcon from '@mui/icons-material/Delete';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import DescriptionIcon from '@mui/icons-material/Description';
 import {
   createPetRecord,
   updatePetRecord,
   createPetAssociation,
+  createVaccineRecord,
+  createPetVaccineAssociation,
+  uploadMediaFile,
   PetRecordData,
-  CreatePetRecordResponse
+  CreatePetRecordResponse,
+  CreateVaccineRecordData
 } from '@/services/staff-api.service';
 import { getLocationId } from '@/services/oauth.service';
 import config from '@/config';
@@ -61,6 +71,21 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
   const [notes, setNotes] = useState('');
   const [boardedPreviously, setBoardedPreviously] = useState<'yes' | 'no' | ''>('');
   const [profilePicture, setProfilePicture] = useState('');
+  const [profilePictureFile, setProfilePictureFile] = useState<File | null>(null);
+  const [profilePicturePreview, setProfilePicturePreview] = useState<string | null>(null);
+  const [profilePictureUploading, setProfilePictureUploading] = useState(false);
+
+  // Vaccine record fields
+  const [vaccineType, setVaccineType] = useState('');
+  const [vaccineDate, setVaccineDate] = useState('');
+  const [vaccineExpirationDate, setVaccineExpirationDate] = useState('');
+  const [vaccineNotes, setVaccineNotes] = useState('');
+  const [vaccineDocumentFile, setVaccineDocumentFile] = useState<File | null>(null);
+  const [vaccineDocumentUploading, setVaccineDocumentUploading] = useState(false);
+  const [addVaccineRecord, setAddVaccineRecord] = useState(false);
+
+  const profilePictureInputRef = useRef<HTMLInputElement>(null);
+  const vaccineDocumentInputRef = useRef<HTMLInputElement>(null);
 
   const locationId = getLocationId();
 
@@ -90,7 +115,16 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
         setNotes('');
         setBoardedPreviously('');
         setProfilePicture('');
+        setProfilePictureFile(null);
+        setProfilePicturePreview(null);
       }
+      // Reset vaccine fields
+      setVaccineType('');
+      setVaccineDate('');
+      setVaccineExpirationDate('');
+      setVaccineNotes('');
+      setVaccineDocumentFile(null);
+      setAddVaccineRecord(false);
       setError(null);
       setSuccess(false);
     }
@@ -106,9 +140,82 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
     setNotes('');
     setBoardedPreviously('');
     setProfilePicture('');
+    setProfilePictureFile(null);
+    setProfilePicturePreview(null);
+    setVaccineType('');
+    setVaccineDate('');
+    setVaccineExpirationDate('');
+    setVaccineNotes('');
+    setVaccineDocumentFile(null);
+    setAddVaccineRecord(false);
     setError(null);
     setSuccess(false);
     onClose();
+  };
+
+  const handleProfilePictureSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate image type
+      if (!file.type.startsWith('image/')) {
+        setError('Please select an image file');
+        return;
+      }
+      setProfilePictureFile(file);
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfilePicturePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleVaccineDocumentSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setVaccineDocumentFile(file);
+    }
+  };
+
+  const uploadProfilePicture = async (): Promise<string | undefined> => {
+    if (!profilePictureFile) {
+      return profilePicture || undefined;
+    }
+
+    setProfilePictureUploading(true);
+    try {
+      const result = await uploadMediaFile(profilePictureFile, {
+        name: `${name || 'pet'}_profile_${Date.now()}.${profilePictureFile.name.split('.').pop()}`,
+        allowDocuments: false // Only images for profile pictures
+      });
+      return result.url;
+    } catch (err: any) {
+      console.error('Error uploading profile picture:', err);
+      throw new Error(`Failed to upload profile picture: ${err.message}`);
+    } finally {
+      setProfilePictureUploading(false);
+    }
+  };
+
+  const uploadVaccineDocument = async (): Promise<string | undefined> => {
+    if (!vaccineDocumentFile) {
+      return undefined;
+    }
+
+    setVaccineDocumentUploading(true);
+    try {
+      const result = await uploadMediaFile(vaccineDocumentFile, {
+        name: `${name || 'pet'}_vaccine_${vaccineType || 'record'}_${Date.now()}.${vaccineDocumentFile.name.split('.').pop()}`,
+        allowDocuments: true // Allow PDFs and documents
+      });
+      return result.url;
+    } catch (err: any) {
+      console.error('Error uploading vaccine document:', err);
+      throw new Error(`Failed to upload vaccine document: ${err.message}`);
+    } finally {
+      setVaccineDocumentUploading(false);
+    }
   };
 
   const validateForm = (): boolean => {
@@ -139,10 +246,22 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
       return;
     }
 
+    // Validate vaccine record if adding one
+    if (addVaccineRecord && !vaccineType.trim()) {
+      setError('Vaccine type is required when adding a vaccine record');
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     try {
+      // Upload profile picture if selected
+      let profilePictureUrl = profilePicture;
+      if (profilePictureFile) {
+        profilePictureUrl = await uploadProfilePicture() || profilePicture;
+      }
+
       const petData: PetRecordData = {
         name: name.trim(),
         breed: breed.trim() || undefined,
@@ -151,25 +270,18 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
         hairThickness: hairThickness || undefined,
         notes: notes.trim() || undefined,
         boardedPreviously: boardedPreviously || undefined,
-        profilePicture: profilePicture.trim() || undefined
+        profilePicture: profilePictureUrl || undefined
       };
+
+      let newPetRecordId = petRecordId;
 
       if (isEditMode && petRecordId) {
         // Update existing pet record
         await updatePetRecord(petRecordId, petData, locationId);
-        setSuccess(true);
-        
-        // Call callback and auto-close after 1.5 seconds
-        if (onPetSaved) {
-          onPetSaved();
-        }
-        setTimeout(() => {
-          handleClose();
-        }, 1500);
       } else if (!isEditMode && contactId) {
         // Create new pet record and association
         const response: CreatePetRecordResponse = await createPetRecord(petData, locationId);
-        const newPetRecordId = response.record.id;
+        newPetRecordId = response.record.id;
 
         // Create association linking contact to pet
         await createPetAssociation(
@@ -178,17 +290,50 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
           config.contactPetAssociationId,
           locationId
         );
-
-        setSuccess(true);
-        
-        // Call callback and auto-close after 1.5 seconds
-        if (onPetSaved) {
-          onPetSaved();
-        }
-        setTimeout(() => {
-          handleClose();
-        }, 1500);
       }
+
+      // Create vaccine record if requested
+      if (addVaccineRecord && newPetRecordId && vaccineType.trim()) {
+        // Upload vaccine document if selected
+        let vaccineDocumentUrl: string | undefined;
+        if (vaccineDocumentFile) {
+          vaccineDocumentUrl = await uploadVaccineDocument();
+        }
+
+        const vaccineData: CreateVaccineRecordData = {
+          type: vaccineType.trim(),
+          status: 'Pending', // Default to pending for staff-uploaded vaccines
+          ...(vaccineDate && { vaccine_date: vaccineDate }),
+          ...(vaccineExpirationDate && { expiration_date: vaccineExpirationDate }),
+          ...(vaccineDocumentUrl && { document: vaccineDocumentUrl }),
+          ...(vaccineNotes.trim() && { notes: vaccineNotes.trim() })
+        };
+
+        const vaccineResponse = await createVaccineRecord(vaccineData, locationId);
+        const vaccineRecordId = vaccineResponse.record.id;
+
+        // Associate vaccine record with pet
+        if (config.petVaccineAssociationId) {
+          await createPetVaccineAssociation(
+            newPetRecordId,
+            vaccineRecordId,
+            config.petVaccineAssociationId,
+            locationId
+          );
+        } else {
+          console.warn('petVaccineAssociationId not configured, skipping vaccine association');
+        }
+      }
+
+      setSuccess(true);
+      
+      // Call callback and auto-close after 1.5 seconds
+      if (onPetSaved) {
+        onPetSaved();
+      }
+      setTimeout(() => {
+        handleClose();
+      }, 1500);
     } catch (err: any) {
       console.error('Error saving pet record:', err);
       setError(err.message || 'Failed to save pet record. Please try again.');
@@ -426,14 +571,201 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
             helperText="Additional notes or special instructions about this pet"
           />
 
-          <TextField
-            fullWidth
-            label="Profile Picture (File ID)"
-            value={profilePicture}
-            onChange={(e) => setProfilePicture(e.target.value)}
-            disabled={loading}
-            helperText="File ID from media upload (optional)"
-          />
+          {/* Profile Picture Upload */}
+          <Box>
+            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
+              Profile Picture
+            </Typography>
+            <input
+              ref={profilePictureInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleProfilePictureSelect}
+              style={{ display: 'none' }}
+              disabled={loading || profilePictureUploading}
+            />
+            {profilePicturePreview || profilePicture ? (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+                <Box
+                  component="img"
+                  src={profilePicturePreview || profilePicture}
+                  alt="Profile preview"
+                  sx={{
+                    width: 80,
+                    height: 80,
+                    objectFit: 'cover',
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: 'divider'
+                  }}
+                />
+                <Stack spacing={1} flex={1}>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<PhotoCameraIcon />}
+                    onClick={() => profilePictureInputRef.current?.click()}
+                    disabled={loading || profilePictureUploading}
+                  >
+                    Change Photo
+                  </Button>
+                  <Button
+                    variant="text"
+                    size="small"
+                    color="error"
+                    startIcon={<DeleteIcon />}
+                    onClick={() => {
+                      setProfilePictureFile(null);
+                      setProfilePicturePreview(null);
+                      setProfilePicture('');
+                      if (profilePictureInputRef.current) {
+                        profilePictureInputRef.current.value = '';
+                      }
+                    }}
+                    disabled={loading || profilePictureUploading}
+                  >
+                    Remove
+                  </Button>
+                </Stack>
+              </Box>
+            ) : (
+              <Button
+                variant="outlined"
+                fullWidth
+                startIcon={<CloudUploadIcon />}
+                onClick={() => profilePictureInputRef.current?.click()}
+                disabled={loading || profilePictureUploading}
+                sx={{ py: 1.5 }}
+              >
+                {profilePictureUploading ? 'Uploading...' : 'Upload Profile Picture'}
+              </Button>
+            )}
+            {profilePictureUploading && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
+                <CircularProgress size={16} />
+                <Typography variant="caption" color="text.secondary">
+                  Uploading profile picture...
+                </Typography>
+              </Box>
+            )}
+            <FormHelperText>Upload an image for the pet's profile (optional)</FormHelperText>
+          </Box>
+
+          <Divider />
+
+          {/* Vaccine Record Section */}
+          {!isEditMode && (
+            <Box>
+              <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                  Vaccine Record
+                </Typography>
+                <Button
+                  size="small"
+                  variant={addVaccineRecord ? 'outlined' : 'text'}
+                  onClick={() => setAddVaccineRecord(!addVaccineRecord)}
+                  disabled={loading}
+                >
+                  {addVaccineRecord ? 'Remove Vaccine' : 'Add Vaccine Record'}
+                </Button>
+              </Stack>
+
+              {addVaccineRecord && (
+                <Stack spacing={2}>
+                  <TextField
+                    fullWidth
+                    label="Vaccine Type"
+                    value={vaccineType}
+                    onChange={(e) => setVaccineType(e.target.value)}
+                    required
+                    disabled={loading}
+                    helperText="e.g., Rabies, DHPP, Bordatella, Fecal Test"
+                    placeholder="Enter vaccine type"
+                  />
+
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                    <TextField
+                      fullWidth
+                      label="Vaccine Date"
+                      type="date"
+                      value={vaccineDate}
+                      onChange={(e) => setVaccineDate(e.target.value)}
+                      InputLabelProps={{ shrink: true }}
+                      disabled={loading}
+                    />
+                    <TextField
+                      fullWidth
+                      label="Expiration Date"
+                      type="date"
+                      value={vaccineExpirationDate}
+                      onChange={(e) => setVaccineExpirationDate(e.target.value)}
+                      InputLabelProps={{ shrink: true }}
+                      disabled={loading}
+                    />
+                  </Stack>
+
+                  <Box>
+                    <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
+                      Vaccine Document (Optional)
+                    </Typography>
+                    <input
+                      ref={vaccineDocumentInputRef}
+                      type="file"
+                      accept=".pdf,.doc,.docx,image/*"
+                      onChange={handleVaccineDocumentSelect}
+                      style={{ display: 'none' }}
+                      disabled={loading || vaccineDocumentUploading}
+                    />
+                    {vaccineDocumentFile ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                        <Chip
+                          icon={<DescriptionIcon />}
+                          label={vaccineDocumentFile.name}
+                          onDelete={() => {
+                            setVaccineDocumentFile(null);
+                            if (vaccineDocumentInputRef.current) {
+                              vaccineDocumentInputRef.current.value = '';
+                            }
+                          }}
+                          disabled={loading || vaccineDocumentUploading}
+                        />
+                      </Box>
+                    ) : (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<CloudUploadIcon />}
+                        onClick={() => vaccineDocumentInputRef.current?.click()}
+                        disabled={loading || vaccineDocumentUploading}
+                      >
+                        {vaccineDocumentUploading ? 'Uploading...' : 'Upload Document'}
+                      </Button>
+                    )}
+                    {vaccineDocumentUploading && (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
+                        <CircularProgress size={16} />
+                        <Typography variant="caption" color="text.secondary">
+                          Uploading document...
+                        </Typography>
+                      </Box>
+                    )}
+                    <FormHelperText>Upload PDF, DOC, or image of vaccine certificate (optional)</FormHelperText>
+                  </Box>
+
+                  <TextField
+                    fullWidth
+                    label="Vaccine Notes"
+                    value={vaccineNotes}
+                    onChange={(e) => setVaccineNotes(e.target.value)}
+                    multiline
+                    rows={2}
+                    disabled={loading}
+                    helperText="Additional notes about this vaccine"
+                  />
+                </Stack>
+              )}
+            </Box>
+          )}
         </Stack>
       </DialogContent>
 
