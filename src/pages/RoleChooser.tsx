@@ -25,7 +25,7 @@ import { StaffRole, useStaffAuth } from '@/contexts/StaffAuthContext';
 import { clientConfig, type RoleCopy } from '@/config/clientConfig';
 
 const roleRouteMap: Record<StaffRole, string> = {
-  frontdesk: '/frontdesk',
+  frontdesk: '/frontdesk/queue',
   groomer: '/dashboard'
 };
 

@@ -7,8 +7,8 @@ import {
   Card,
   CardContent,
   Chip,
-  Container,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   Divider,
@@ -30,8 +30,6 @@ import TimelineIcon from '@mui/icons-material/Timeline';
 import PhoneIcon from '@mui/icons-material/Phone';
 import EmailIcon from '@mui/icons-material/Email';
 import ScheduleIcon from '@mui/icons-material/Schedule';
-import HolidayVillageIcon from '@mui/icons-material/HolidayVillage';
-import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import AddIcon from '@mui/icons-material/Add';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditIcon from '@mui/icons-material/Edit';
@@ -42,15 +40,13 @@ import VaccinesIcon from '@mui/icons-material/Vaccines';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { IconButton, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
 import { format, endOfDay, startOfDay } from 'date-fns';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useStaffAuth } from '@/contexts/StaffAuthContext';
 import StatusBadge, {
   APPOINTMENT_STATUS_COLORS as statusChipColor,
   APPOINTMENT_STATUS_LABELS as statusLabel,
   AppointmentStatus
 } from '@/components/StatusBadge';
-import { formatPhoneNumber } from '@/utils/phoneUtils';
-import PetChips from '@/components/PetChips';
 import AddNoteModal from '@/components/AddNoteModal';
 import TaskDrawer from '@/components/TaskDrawer';
 import ContactSearch from '@/components/ContactSearch';
@@ -63,6 +59,7 @@ import PetRecordModal from '@/components/PetRecordModal';
 import ContactProfileCard from '@/components/ContactProfileCard';
 import ContactFormModal from '@/components/ContactFormModal';
 import VaccineApprovalModal from '@/components/VaccineApprovalModal';
+import PetCardDialog from '@/components/PetCardDialog';
 import {
   ContactNote,
   Pet,
@@ -76,6 +73,20 @@ import {
   ContactSearchResult,
   searchPendingVaccineRecords
 } from '@/services/staff-api.service';
+import config from '@/config';
+import { isFeatureEnabled } from '@/config/featureFlags';
+import {
+  QueueSearchBar,
+  QueueFilterBar,
+  QueueSortMenu,
+  QueueControlToolbar,
+  EnhancedAppointmentCard,
+  QueueTimelineView,
+  QueueView,
+} from '@/components/queue';
+import { useQueueFilters } from '@/hooks/useQueueFilters';
+import { useQueueSearch } from '@/hooks/useQueueSearch';
+import { processAppointments, SortOption } from '@/utils/appointmentFilters';
 
 interface FrontDeskAppointment {
   eventId: string;
@@ -108,15 +119,11 @@ const statusOrder: AppointmentStatus[] = ['scheduled', 'arrived', 'in_service', 
 
 type TaskSummary = { open: number; completed: number };
 
-const getInitials = (name: string): string => {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return 'FD';
-  }
+type QueueWorkspace = 'frontdesk' | 'daycare' | 'training';
 
-  const initials = parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
-  return initials || 'FD';
-};
+interface FrontDeskPageProps {
+  workspace?: QueueWorkspace;
+}
 
 const normalizeTimestamp = (value: unknown): number | null => {
   if (typeof value === 'number') {
@@ -191,9 +198,10 @@ const resolveStatusFromNotes = (
 
 const statusRank = (status: AppointmentStatus) => statusOrder.indexOf(status);
 
-const FrontDeskPage: React.FC = () => {
+const FrontDeskPage: React.FC<FrontDeskPageProps> = ({ workspace = 'frontdesk' }) => {
   const theme = useTheme();
   const navigate = useNavigate();
+  const { section } = useParams<{ section?: string }>();
   const { role, locationId } = useStaffAuth();
   const [appointments, setAppointments] = useState<FrontDeskAppointment[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -212,10 +220,20 @@ const FrontDeskPage: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [appointmentModalOpen, setAppointmentModalOpen] = useState(false);
   const [rescheduleModal, setRescheduleModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
+
+  // Phase 1 Queue Enhancement: Search, Filters, and Sort
+  const { searchQuery, setSearchQuery, clearSearch, hasSearch } = useQueueSearch();
+  const { filters, setFilters, resetFilters, hasActiveFilters } = useQueueFilters();
+  const [sortOption, setSortOption] = useState<SortOption>('time_asc');
+
+  // Phase 3: Timeline View
+  const [queueView, setQueueView] = useState<QueueView>('list');
+
   const [cancelDialog, setCancelDialog] = useState<{ appointment: FrontDeskAppointment } | null>(null);
   const [actionMenuAnchor, setActionMenuAnchor] = useState<{ element: HTMLElement; appointment: FrontDeskAppointment } | null>(null);
   const [photoUploadModal, setPhotoUploadModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
   const [photoGalleryModal, setPhotoGalleryModal] = useState<{ appointment: FrontDeskAppointment } | null>(null);
+  const [petCardDialogAppointment, setPetCardDialogAppointment] = useState<FrontDeskAppointment | null>(null);
   const [addPetModal, setAddPetModal] = useState<{ contactId: string; contactName: string } | null>(null);
   const [contactProfileCard, setContactProfileCard] = useState<ContactSearchResult | null>(null);
   const [newContactModalOpen, setNewContactModalOpen] = useState(false);
@@ -223,7 +241,10 @@ const FrontDeskPage: React.FC = () => {
   const [pendingVaccineCount, setPendingVaccineCount] = useState<number | null>(null);
   const [loadingVaccineCount, setLoadingVaccineCount] = useState(false);
 
-  const [activeSection, setActiveSection] = useState<'boarding' | 'queue'>('queue');
+  const showVaccines = workspace === 'frontdesk';
+  const workspaceLabel = workspace === 'frontdesk' ? 'Front Desk' : workspace === 'daycare' ? 'Daycare' : 'Training';
+
+  const activeSection: 'boarding' | 'queue' = section === 'boarding' ? 'boarding' : 'queue';
 
   const primaryMain = theme.palette.primary.main;
   const primaryDark = theme.palette.primary.dark ?? darken(primaryMain, 0.25);
@@ -234,10 +255,54 @@ const FrontDeskPage: React.FC = () => {
   const cardShadow = `0 12px 32px ${alpha(theme.palette.common.black, 0.12)}`;
 
   useEffect(() => {
+    if (workspace !== 'frontdesk') {
+      return;
+    }
+
     if (role && role !== 'frontdesk') {
       navigate(role === 'groomer' ? '/dashboard' : '/select-role', { replace: true });
     }
-  }, [navigate, role]);
+  }, [navigate, role, workspace]);
+
+  useEffect(() => {
+    if (workspace !== 'frontdesk') {
+      return;
+    }
+
+    if (section && section !== 'boarding' && section !== 'queue') {
+      navigate('/frontdesk/queue', { replace: true });
+    }
+  }, [navigate, section, workspace]);
+
+  const allowedCalendarIds = useMemo(() => {
+    if (workspace === 'frontdesk') {
+      return null;
+    }
+
+    const ids = config.calendars
+      .filter((calendar) => calendar.type === workspace)
+      .map((calendar) => calendar.id);
+
+    return new Set(ids);
+  }, [workspace]);
+
+  const matchesWorkspaceCalendar = useCallback(
+    (appointment: Pick<FrontDeskAppointment, 'calendarId' | 'calendarName' | 'title'>) => {
+      if (!allowedCalendarIds) {
+        return true;
+      }
+
+      if (appointment.calendarId && allowedCalendarIds.has(appointment.calendarId)) {
+        return true;
+      }
+
+      const name = appointment.calendarName?.toLowerCase() ?? '';
+      const title = appointment.title?.toLowerCase() ?? '';
+      const needle = workspace === 'daycare' ? 'daycare' : 'training';
+      return name.includes(needle) || title.includes(needle);
+    },
+    [allowedCalendarIds, workspace]
+  );
 
   const loadAppointments = useCallback(async () => {
     if (!locationId) {
@@ -373,11 +438,12 @@ const FrontDeskPage: React.FC = () => {
         })
       );
 
-      setAppointments(rows);
+      const filteredRows = rows.filter(matchesWorkspaceCalendar);
+      setAppointments(filteredRows);
       setLastUpdated(Date.now());
       setTaskSummary((current) => {
         const allowedIds = new Set(
-          rows
+          filteredRows
             .map((item) => item.contactId)
             .filter((value): value is string => Boolean(value))
         );
@@ -396,12 +462,12 @@ const FrontDeskPage: React.FC = () => {
         return next;
       });
     } catch (err) {
-      console.error('Failed to load front desk appointments', err);
+      console.error('Failed to load appointments', err);
       setError('Unable to load appointments. Please refresh.');
     } finally {
       setLoading(false);
     }
-  }, [locationId]);
+  }, [locationId, matchesWorkspaceCalendar]);
 
   useEffect(() => {
     loadAppointments();
@@ -416,7 +482,7 @@ const FrontDeskPage: React.FC = () => {
   }, [loadAppointments]);
 
   const loadPendingVaccineCount = useCallback(async () => {
-    if (!locationId) {
+    if (!showVaccines || !locationId) {
       return;
     }
 
@@ -430,16 +496,20 @@ const FrontDeskPage: React.FC = () => {
     } finally {
       setLoadingVaccineCount(false);
     }
-  }, [locationId]);
+  }, [locationId, showVaccines]);
 
   useEffect(() => {
+    if (!showVaccines) {
+      return;
+    }
+
     loadPendingVaccineCount();
     const interval = window.setInterval(() => {
       loadPendingVaccineCount();
     }, 1000 * 60 * 5); // Refresh every 5 minutes
 
     return () => window.clearInterval(interval);
-  }, [loadPendingVaccineCount]);
+  }, [loadPendingVaccineCount, showVaccines]);
 
   const handleStatusChange = useCallback(async (
     appointment: FrontDeskAppointment,
@@ -576,8 +646,18 @@ const FrontDeskPage: React.FC = () => {
     setTaskSummary((current) => ({ ...current, [contactId]: summary }));
   }, []);
 
-  const handleSectionSelect = useCallback((section: 'boarding' | 'queue') => {
-    setActiveSection(section);
+  const handleAppointmentCardClick = useCallback((event: React.MouseEvent<HTMLElement>, appointment: FrontDeskAppointment) => {
+    const target = event.target as HTMLElement | null;
+
+    if (
+      target?.closest(
+        'button, a, [role="button"], input, textarea, select, .MuiChip-root, .MuiIconButton-root, .MuiMenu-root'
+      )
+    ) {
+      return;
+    }
+
+    setPetCardDialogAppointment(appointment);
   }, []);
 
   const appointmentSkeletons = useMemo(
@@ -600,11 +680,13 @@ const FrontDeskPage: React.FC = () => {
   );
 
   const filteredAppointments = useMemo(() => {
-    if (statusFilter === 'all') {
-      return appointments;
-    }
-    return appointments.filter((appointment) => appointment.status === statusFilter);
-  }, [appointments, statusFilter]);
+    const combinedFilters = {
+      ...filters,
+      status: statusFilter
+    };
+
+    return processAppointments(appointments, searchQuery, combinedFilters, sortOption);
+  }, [appointments, statusFilter, searchQuery, filters, sortOption]);
 
   const appointmentStats = useMemo(() => {
     return appointments.reduce(
@@ -632,50 +714,45 @@ const FrontDeskPage: React.FC = () => {
   const filterOptions: Array<'all' | AppointmentStatus> = ['all', ...statusOrder];
   const BoardingCapacityPanel = lazy(() => import('@/components/BoardingCapacityPanel'));
 
-  const sectionOptions = useMemo(() => ([
-    {
-      id: 'boarding' as const,
-      label: 'Boarding Houses',
-      description: 'Check boarding occupancy',
-      icon: HolidayVillageIcon
-    },
-    {
-      id: 'queue' as const,
-      label: 'Client Queue',
-      description: 'Manage arrivals and status updates',
-      icon: FormatListBulletedIcon
-    }
-  ]), []);
-
   const renderQueueSection = () => (
     <>
+              {/* Consolidated Toolbar Layout */}
               <Stack
-                direction={{ xs: 'column', md: 'row' }}
-                spacing={2}
-                alignItems={{ xs: 'flex-start', md: 'center' }}
+                direction="row"
+                alignItems="center"
                 justifyContent="space-between"
+                sx={{ mb: 2 }}
               >
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Client queue
                 </Typography>
-                <ToggleButtonGroup
-                  value={statusFilter}
-                  exclusive
-                  onChange={handleFilterChange}
-                  color="primary"
-                  size="small"
-                >
-                  {filterOptions.map((option) => {
-                    const label = option === 'all' ? 'All' : statusLabel[option];
-                    const count = option === 'all' ? appointmentStats.total : appointmentStats[option];
-                    return (
-                      <ToggleButton key={option} value={option} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                        {label} ({count})
-                      </ToggleButton>
-                    );
-                  })}
-                </ToggleButtonGroup>
               </Stack>
+
+              <QueueControlToolbar
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                filters={filters}
+                onFiltersChange={setFilters}
+                calendars={config.calendars.map(cal => ({
+                  id: cal.id,
+                  name: cal.name,
+                  type: cal.type
+                }))}
+                sortOption={sortOption}
+                onSortChange={setSortOption}
+                statusFilter={statusFilter}
+                onStatusFilterChange={handleFilterChange}
+                statusOptions={filterOptions.map((option) => ({
+                  value: option,
+                  label: option === 'all' ? 'All' : statusLabel[option],
+                  count: option === 'all' ? appointmentStats.total : appointmentStats[option],
+                }))}
+                view={queueView}
+                onViewChange={setQueueView}
+                showViewToggle={isFeatureEnabled('enableTimelineView')}
+                totalResults={filteredAppointments.length}
+                totalAppointments={appointments.length}
+              />
 
               {error && (
                 <Alert severity="error" onClose={() => setError(null)}>
@@ -702,202 +779,44 @@ const FrontDeskPage: React.FC = () => {
                 </Card>
               )}
 
-              {!loading && filteredAppointments.length > 0 && (
+              {/* Timeline View (Phase 3) */}
+              {!loading && filteredAppointments.length > 0 && isFeatureEnabled('enableTimelineView') && queueView === 'timeline' && (
+                <QueueTimelineView
+                  appointments={filteredAppointments}
+                  onAppointmentClick={(appointment) => setPetCardDialogAppointment(appointment as any)}
+                />
+              )}
+
+              {/* List View - Enhanced Cards */}
+              {!loading && filteredAppointments.length > 0 && (!isFeatureEnabled('enableTimelineView') || queueView === 'list') && (
                 <Stack spacing={3}>
                   {filteredAppointments.map((appointment) => {
-                    const startTimeLabel = format(new Date(appointment.startTime), 'h:mm a');
-                    const disableArrived = statusRank(appointment.status) >= statusRank('arrived');
-                    const disableInService = statusRank(appointment.status) >= statusRank('in_service');
-                    const disableCompleted = statusRank(appointment.status) >= statusRank('completed');
                     const summary = appointment.contactId ? taskSummary[appointment.contactId] : undefined;
 
                     return (
-                      <Card
+                      <EnhancedAppointmentCard
                         key={appointment.eventId}
-                        sx={{
-                          borderRadius: 4,
-                          border: (theme) => `1px solid ${theme.palette.divider}`,
-                          boxShadow: cardShadow
-                        }}
-                      >
-                        <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-                          <Stack spacing={3}>
-                            <Stack
-                              direction={{ xs: 'column', md: 'row' }}
-                              spacing={3}
-                              justifyContent="space-between"
-                              alignItems={{ xs: 'flex-start', md: 'center' }}
-                            >
-                              <Stack direction="row" spacing={2} alignItems="center" sx={{ width: '100%' }}>
-                                <Avatar
-                                  sx={{
-                                    bgcolor: appointment.calendarColor ?? 'primary.main',
-                                    color: 'common.white',
-                                    width: 56,
-                                    height: 56,
-                                    fontWeight: 600
-                                  }}
-                                >
-                                  {getInitials(appointment.contactName)}
-                                </Avatar>
-                                <Box sx={{ flex: 1, minWidth: 0 }}>
-                                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5, flexWrap: 'wrap' }}>
-                                    <ScheduleIcon fontSize="small" color="action" />
-                                    <Typography variant="body2" color="text.secondary">
-                                      {startTimeLabel}
-                                      {appointment.calendarName ? ` • ${appointment.calendarName}` : ''}
-                                    </Typography>
-                                  </Stack>
-                                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5, wordBreak: 'break-word' }}>
-                                    {appointment.contactName}
-                                  </Typography>
-                                  <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
-                                    {appointment.title}
-                                  </Typography>
-                                </Box>
-                              </Stack>
-                              <Stack spacing={1} alignItems={{ xs: 'flex-start', md: 'flex-end' }}>
-                                <Stack direction="row" spacing={1} alignItems="center">
-                                  <StatusBadge status={appointment.status} />
-                                  <IconButton
-                                    size="small"
-                                    onClick={(e) => setActionMenuAnchor({ element: e.currentTarget, appointment })}
-                                    sx={{ color: 'text.secondary' }}
-                                  >
-                                    <MoreVertIcon fontSize="small" />
-                                  </IconButton>
-                                </Stack>
-                                {appointment.lastStatusAt && (
-                                  <Typography variant="caption" color="text.secondary">
-                                    Updated {format(new Date(appointment.lastStatusAt), 'h:mm a')}
-                                  </Typography>
-                                )}
-                                {appointment.contactId && (
-                                  <Chip
-                                    size="small"
-                                    onClick={() => handleTaskDrawerOpen(appointment)}
-                                    icon={<TaskAltIcon fontSize="small" />}
-                                    label={summary ? `${summary.open} open task${summary.open === 1 ? '' : 's'}` : 'Track tasks'}
-                                    color={summary && summary.open > 0 ? 'warning' : 'default'}
-                                    variant={summary && summary.open > 0 ? 'filled' : 'outlined'}
-                                    sx={{ cursor: 'pointer' }}
-                                  />
-                                )}
-                              </Stack>
-                            </Stack>
-
-                            <Divider />
-
-                            <Stack direction={{ xs: 'column', md: 'row' }} spacing={3}>
-                              <Box flex={1}>
-                                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
-                                  CONTACT
-                                </Typography>
-                                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                                  {appointment.contactPhone && (
-                                    <Chip
-                                      component="a"
-                                      href={`tel:${appointment.contactPhone}`}
-                                      clickable
-                                      icon={<PhoneIcon fontSize="small" />}
-                                      label={formatPhoneNumber(appointment.contactPhone)}
-                                      variant="outlined"
-                                      size="small"
-                                    />
-                                  )}
-                                  {appointment.contactEmail && (
-                                    <Chip
-                                      component="a"
-                                      href={`mailto:${appointment.contactEmail}`}
-                                      clickable
-                                      icon={<EmailIcon fontSize="small" />}
-                                      label={appointment.contactEmail}
-                                      variant="outlined"
-                                      size="small"
-                                    />
-                                  )}
-                                  {!appointment.contactPhone && !appointment.contactEmail && (
-                                    <Typography variant="body2" color="text.secondary">
-                                      No contact details on file.
-                                    </Typography>
-                                  )}
-                                </Stack>
-                              </Box>
-                              <Box flex={1}>
-                                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
-                                  PETS
-                                </Typography>
-                                <PetChips pets={appointment.pets} loading={false} />
-                              </Box>
-                              <Box flex={1}>
-                                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, letterSpacing: '0.08em' }}>
-                                  STATUS TRACKER
-                                </Typography>
-                                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                                  {statusOrder.map((stage) => (
-                                    <Chip
-                                      key={stage}
-                                      label={statusLabel[stage]}
-                                      size="small"
-                                      color={statusRank(appointment.status) >= statusRank(stage) ? statusChipColor[stage] : 'default'}
-                                      variant={statusRank(appointment.status) >= statusRank(stage) ? 'filled' : 'outlined'}
-                                    />
-                                  ))}
-                                </Stack>
-                              </Box>
-                            </Stack>
-
-                            <Divider />
-
-                            <Stack
-                              direction={{ xs: 'column', md: 'row' }}
-                              spacing={1.5}
-                              alignItems={{ xs: 'stretch', md: 'center' }}
-                              justifyContent="space-between"
-                            >
-                              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap" useFlexGap>
-                                <Button
-                                  variant="outlined"
-                                  startIcon={<TimelineIcon />}
-                                  disabled={disableArrived}
-                                  onClick={() => handleStatusChange(appointment, 'arrived')}
-                                >
-                                  Check-In
-                                </Button>
-                                <Button
-                                  variant="outlined"
-                                  startIcon={<CheckCircleOutlineIcon />}
-                                  disabled={disableInService}
-                                  onClick={() => handleStatusChange(appointment, 'in_service')}
-                                >
-                                  In Service
-                                </Button>
-                                <Button
-                                  variant="contained"
-                                  startIcon={<CheckCircleOutlineIcon />}
-                                  disabled={disableCompleted}
-                                  onClick={() => handleStatusChange(appointment, 'completed')}
-                                >
-                                  Completed
-                                </Button>
-                              </Stack>
-                              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                                <Button variant="text" startIcon={<NoteAddIcon />} onClick={() => openNoteModal(appointment)}>
-                                  Add Note
-                                </Button>
-                                <Button
-                                  variant="text"
-                                  startIcon={<TaskAltIcon />}
-                                  onClick={() => handleTaskDrawerOpen(appointment)}
-                                  disabled={!appointment.contactId}
-                                >
-                                  {summary ? `Tasks (${summary.open})` : 'Follow-up tasks'}
-                                </Button>
-                              </Stack>
-                            </Stack>
-                          </Stack>
-                        </CardContent>
-                      </Card>
+                        eventId={appointment.eventId}
+                        contactName={appointment.contactName}
+                        title={appointment.title}
+                        startTime={appointment.startTime}
+                        endTime={appointment.endTime}
+                        calendarName={appointment.calendarName}
+                        calendarColor={appointment.calendarColor}
+                        contactPhone={appointment.contactPhone}
+                        contactEmail={appointment.contactEmail}
+                        pets={appointment.pets}
+                        status={appointment.status}
+                        lastStatusAt={appointment.lastStatusAt}
+                        contactId={appointment.contactId}
+                        taskSummary={summary}
+                        statusRank={statusRank}
+                        onStatusChange={(status) => handleStatusChange(appointment, status)}
+                        onCardClick={(event) => handleAppointmentCardClick(event, appointment)}
+                        onActionMenuClick={(element) => setActionMenuAnchor({ element, appointment })}
+                        onNoteClick={() => openNoteModal(appointment)}
+                        onTaskClick={() => handleTaskDrawerOpen(appointment)}
+                      />
                     );
                   })}
                 </Stack>
@@ -907,9 +826,8 @@ const FrontDeskPage: React.FC = () => {
   );
 
   return (
-    <Box sx={{ bgcolor: (muiTheme) => muiTheme.palette.grey[50], minHeight: '100vh' }}>
-      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
-        <Stack spacing={4}>
+    <>
+      <Stack spacing={4}>
           <Box
             sx={{
               p: { xs: 3, md: 4 },
@@ -927,10 +845,10 @@ const FrontDeskPage: React.FC = () => {
             >
               <Box>
                 <Typography variant="overline" sx={{ letterSpacing: '0.18em', opacity: 0.75 }}>
-                  Front Desk
+                  {workspaceLabel}
                 </Typography>
                 <Typography variant="h4" sx={{ fontWeight: 700, mt: 0.5 }}>
-                  Today’s schedule
+                  Today&apos;s schedule
                 </Typography>
                 <Typography variant="body1" sx={{ opacity: 0.9 }}>
                   {todayLabel}
@@ -995,61 +913,63 @@ const FrontDeskPage: React.FC = () => {
                 >
                   Refresh
                 </Button>
-                <Button
-                  variant={pendingVaccineCount !== null && pendingVaccineCount > 0 ? 'contained' : 'outlined'}
-                  onClick={() => setVaccineApprovalModalOpen(true)}
-                  startIcon={
-                    pendingVaccineCount !== null && pendingVaccineCount === 0 ? (
-                      <CheckCircleIcon />
-                    ) : (
-                      <VaccinesIcon />
-                    )
-                  }
-                  sx={{
-                    bgcolor:
-                      pendingVaccineCount !== null && pendingVaccineCount > 0
-                        ? whiteOverlay(0.28)
-                        : whiteOverlay(0.16),
-                    color: theme.palette.common.white,
-                    borderColor: whiteOverlay(0.25),
-                    fontWeight: 600,
-                    position: 'relative',
-                    '&:hover': {
+                {showVaccines && (
+                  <Button
+                    variant={pendingVaccineCount !== null && pendingVaccineCount > 0 ? 'contained' : 'outlined'}
+                    onClick={() => setVaccineApprovalModalOpen(true)}
+                    startIcon={
+                      pendingVaccineCount !== null && pendingVaccineCount === 0 ? (
+                        <CheckCircleIcon />
+                      ) : (
+                        <VaccinesIcon />
+                      )
+                    }
+                    sx={{
                       bgcolor:
                         pendingVaccineCount !== null && pendingVaccineCount > 0
-                          ? whiteOverlay(0.35)
-                          : whiteOverlay(0.24),
-                      borderColor: whiteOverlay(0.35)
-                    }
-                  }}
-                >
-                  {loadingVaccineCount
-                    ? 'Loading...'
-                    : pendingVaccineCount !== null && pendingVaccineCount > 0
-                      ? `Vaccines (${pendingVaccineCount})`
-                      : 'Vaccines'}
-                  {pendingVaccineCount !== null && pendingVaccineCount > 0 && (
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        top: -4,
-                        right: -4,
-                        width: 20,
-                        height: 20,
-                        borderRadius: '50%',
-                        bgcolor: 'error.main',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        border: `2px solid ${theme.palette.common.white}`
-                      }}
-                    >
-                      <Typography variant="caption" sx={{ color: 'white', fontWeight: 700, fontSize: '0.7rem' }}>
-                        {pendingVaccineCount > 99 ? '99+' : pendingVaccineCount}
-                      </Typography>
-                    </Box>
-                  )}
-                </Button>
+                          ? whiteOverlay(0.28)
+                          : whiteOverlay(0.16),
+                      color: theme.palette.common.white,
+                      borderColor: whiteOverlay(0.25),
+                      fontWeight: 600,
+                      position: 'relative',
+                      '&:hover': {
+                        bgcolor:
+                          pendingVaccineCount !== null && pendingVaccineCount > 0
+                            ? whiteOverlay(0.35)
+                            : whiteOverlay(0.24),
+                        borderColor: whiteOverlay(0.35)
+                      }
+                    }}
+                  >
+                    {loadingVaccineCount
+                      ? 'Loading...'
+                      : pendingVaccineCount !== null && pendingVaccineCount > 0
+                        ? `Vaccines (${pendingVaccineCount})`
+                        : 'Vaccines'}
+                    {pendingVaccineCount !== null && pendingVaccineCount > 0 && (
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          top: -4,
+                          right: -4,
+                          width: 20,
+                          height: 20,
+                          borderRadius: '50%',
+                          bgcolor: 'error.main',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          border: `2px solid ${theme.palette.common.white}`
+                        }}
+                      >
+                        <Typography variant="caption" sx={{ color: 'white', fontWeight: 700, fontSize: '0.7rem' }}>
+                          {pendingVaccineCount > 99 ? '99+' : pendingVaccineCount}
+                        </Typography>
+                      </Box>
+                    )}
+                  </Button>
+                )}
               </Stack>
             </Stack>
 
@@ -1120,76 +1040,24 @@ const FrontDeskPage: React.FC = () => {
             </Stack>
           </Paper>
 
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 3, md: 4 }} alignItems="flex-start">
-            <Box sx={{ width: { xs: '100%', md: 240 }, flexShrink: 0 }}>
-              <Paper
-                variant="outlined"
-                sx={{
-                  p: 2.5,
-                  borderRadius: 3,
-                  bgcolor: 'background.paper',
-                  position: { md: 'sticky' },
-                  top: { md: 32 }
-                }}
-              >
-                <Typography
-                  variant="overline"
-                  sx={{ letterSpacing: '0.14em', color: 'text.secondary', display: 'block', mb: 1.5 }}
-                >
-                  Sections
-                </Typography>
-                <Stack spacing={1.5}>
-                  {sectionOptions.map((item) => {
-                    const IconComponent = item.icon;
-                    const isActive = activeSection === item.id;
-                    return (
-                      <Stack key={item.id} spacing={0.5}>
-                        <Button
-                          onClick={() => handleSectionSelect(item.id)}
-                          variant={isActive ? 'contained' : 'outlined'}
-                          color={isActive ? 'primary' : 'inherit'}
-                          startIcon={<IconComponent fontSize='small' />}
-                          fullWidth
-                          sx={{
-                            justifyContent: 'flex-start',
-                            fontWeight: 600,
-                            borderRadius: 2,
-                            textTransform: 'none'
-                          }}
-                        >
-                          {item.label}
-                        </Button>
-                        <Typography variant="caption" color="text.secondary">
-                          {item.description}
-                        </Typography>
-                      </Stack>
-                    );
-                  })}
-                </Stack>
-              </Paper>
-            </Box>
+          <Box sx={{ width: '100%' }}>
+            {activeSection === 'boarding' && (
+              <Suspense fallback={<Skeleton variant="rounded" height={320} />}>
+                <BoardingCapacityPanel locationId={locationId} />
+              </Suspense>
+            )}
 
-            <Box sx={{ flex: 1, width: '100%' }}>
-              {activeSection === 'boarding' && (
-                <Suspense fallback={<Skeleton variant="rounded" height={320} />}>
-                  <BoardingCapacityPanel locationId={locationId} />
-                </Suspense>
-              )}
-
-              {activeSection === 'queue' && renderQueueSection()}
-            </Box>
-          </Stack>
-
+            {activeSection === 'queue' && renderQueueSection()}
+          </Box>
         </Stack>
 
-        <AddNoteModal
-          open={Boolean(noteModal)}
-          contactId={noteModal?.contactId}
-          contactName={noteModal?.contactName}
-          onClose={handleNoteModalClose}
-          onNoteAdded={handleNoteAdded}
-        />
-      </Container>
+      <AddNoteModal
+        open={Boolean(noteModal)}
+        contactId={noteModal?.contactId}
+        contactName={noteModal?.contactName}
+        onClose={handleNoteModalClose}
+        onNoteAdded={handleNoteAdded}
+      />
 
       <TaskDrawer
         open={Boolean(taskDrawer)}
@@ -1439,14 +1307,22 @@ const FrontDeskPage: React.FC = () => {
         }}
       />
 
-      <VaccineApprovalModal
-        open={vaccineApprovalModalOpen}
-        onClose={() => setVaccineApprovalModalOpen(false)}
-        onVaccineUpdated={() => {
-          loadPendingVaccineCount();
-        }}
+      {showVaccines && (
+        <VaccineApprovalModal
+          open={vaccineApprovalModalOpen}
+          onClose={() => setVaccineApprovalModalOpen(false)}
+          onVaccineUpdated={() => {
+            loadPendingVaccineCount();
+          }}
+        />
+      )}
+
+      <PetCardDialog
+        open={Boolean(petCardDialogAppointment)}
+        onClose={() => setPetCardDialogAppointment(null)}
+        appointment={petCardDialogAppointment}
       />
-    </Box>
+    </>
   );
 };
 

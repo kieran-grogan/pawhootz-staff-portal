@@ -89,41 +89,42 @@ export interface ClientBrandingConfig {
 }
 
 export const clientConfig: ClientBrandingConfig = {
-  appName: 'Staff Portal',
-  companyName: 'Acme Pet Care',
-  shortName: 'Acme',
-  tagline: 'Pet Care',
+  appName: 'PawHootz Staff Portal',
+  companyName: 'PawHootz Pet Resort',
+  shortName: 'PawHootz',
+  tagline: 'Pet Resort',
   logo: {
-    light: '/assets/branding/logo-light.svg',
-    dark: '/assets/branding/logo-dark.svg',
-    altText: 'Acme Pet Care'
+    light: '/assets/pawhootz-logo-gradient.png',
+    dark: '/assets/pawhootz-logo-gradient.png',
+    altText: 'PawHootz Pet Resort'
   },
   colors: {
     primary: {
-      main: '#1f4b99',
-      light: '#4c6fc0',
-      dark: '#17356d',
+      main: '#5a2d91',
+      light: '#7d48c2',
+      dark: '#3c1f66',
       contrastText: '#ffffff'
     },
     secondary: {
-      main: '#e86c3a',
-      light: '#f28c61',
-      dark: '#c4542a',
+      main: '#f36f21',
+      light: '#ff904f',
+      dark: '#c45418',
       contrastText: '#ffffff'
     },
-    accents: ['#2dd4bf', '#facc15', '#94a3b8', '#6366f1'],
+    accents: ['#2dd4bf', '#f5a524', '#94a3b8', '#5a2d91'],
     gradients: {
-      primary: 'linear-gradient(135deg, #1f4b99 0%, #345dad 100%)',
-      action: 'linear-gradient(135deg, #e86c3a 0%, #f59f58 100%)',
+      primary: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
+      action: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)',
       surface: 'linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.7) 100%)',
-      drawer: 'linear-gradient(145deg, #132a4d 0%, #1f4b99 60%, #345dad 100%)',
-      dottedBackground: '#1f4b99',
-      frontDeskHero: 'linear-gradient(135deg, #1f4b99 0%, #17356d 100%)'
+      drawer: 'linear-gradient(145deg, #3c1f66 0%, #5a2d91 50%, #f36f21 100%)',
+      card: 'linear-gradient(90deg, #5a2d91 0%, #f36f21 100%)',
+      dottedBackground: '#5a2d91',
+      frontDeskHero: 'linear-gradient(135deg, #5a2d91 0%, #f36f21 100%)'
     }
   },
   copy: {
-    loginHeadline: 'Welcome to the Staff Portal',
-    loginBlurb: 'Secure access for team members to manage appointments, contacts, and day-to-day operations.',
+    loginHeadline: 'Welcome to PawHootz',
+    loginBlurb: 'Secure access for team members to manage arrivals, schedules, and day-to-day operations.',
     authWarning: 'This portal is restricted to authorized staff members. Customer access is provided through the client portal.',
     loginCtaLabel: 'Sign in',
     featureList: [

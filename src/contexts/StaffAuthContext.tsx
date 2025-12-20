@@ -7,7 +7,7 @@ import React, {
   useMemo,
   useState
 } from 'react';
-import { clearTokens, getTokens, isAuthenticated } from '@/services/oauth.service';
+import { bootstrapDevBypassSession, clearTokens, getTokens, isAuthenticated } from '@/services/oauth.service';
 
 export type StaffRole = 'frontdesk' | 'groomer';
 
@@ -43,6 +43,7 @@ export const StaffAuthProvider = ({ children }: { children: ReactNode }) => {
   const [role, setRoleState] = useState<StaffRole | null>(() => readStoredRole());
 
   useEffect(() => {
+    bootstrapDevBypassSession();
     const auth = isAuthenticated();
     setIsLoggedIn(auth);
 

@@ -3,11 +3,14 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import LoginPage from '../pages/login';
 import DashboardPage from '../pages/dashboard';
 import CalendarPage from '../pages/calendar';
+import DaycarePage from '../pages/daycare';
+import TrainingPage from '../pages/training';
 import CallbackPage from '../pages/callback';
 import { StaffRole, useStaffAuth } from '@/contexts/StaffAuthContext';
 import RoleChooser from './pages/RoleChooser';
 import FrontDeskPage from './pages/FrontDesk';
 import FrontDeskErrorBoundary from '@/components/FrontDeskErrorBoundary';
+import StaffLayout from '../components/StaffLayout';
 
 interface RequireAuthProps {
   children: React.ReactNode;
@@ -23,7 +26,7 @@ const resolveRoleArray = (role: StaffRole | StaffRole[] | undefined): StaffRole[
 
 const homePathForRole = (role: StaffRole | null): string => {
   if (role === 'frontdesk') {
-    return '/frontdesk';
+    return '/dashboard';
   }
   if (role === 'groomer') {
     return '/dashboard';
@@ -71,18 +74,40 @@ const App: React.FC = () => (
     />
     <Route
       path="/frontdesk"
+      element={<Navigate to="/frontdesk/queue" replace />}
+    />
+    <Route
+      path="/frontdesk/:section"
       element={
         <RequireAuth requireRole="frontdesk">
-          <FrontDeskErrorBoundary>
-            <FrontDeskPage />
-          </FrontDeskErrorBoundary>
+          <StaffLayout>
+            <FrontDeskErrorBoundary>
+              <FrontDeskPage />
+            </FrontDeskErrorBoundary>
+          </StaffLayout>
+        </RequireAuth>
+      }
+    />
+    <Route
+      path="/daycare"
+      element={
+        <RequireAuth requireRole={['groomer', 'frontdesk']}>
+          <DaycarePage />
+        </RequireAuth>
+      }
+    />
+    <Route
+      path="/training"
+      element={
+        <RequireAuth requireRole={['groomer', 'frontdesk']}>
+          <TrainingPage />
         </RequireAuth>
       }
     />
     <Route
       path="/dashboard"
       element={
-        <RequireAuth requireRole="groomer">
+        <RequireAuth requireRole={['groomer', 'frontdesk']}>
           <DashboardPage />
         </RequireAuth>
       }

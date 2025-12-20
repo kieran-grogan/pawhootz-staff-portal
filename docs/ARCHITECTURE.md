@@ -24,11 +24,16 @@ The PawHootz Staff Portal is a single page application deployed on Vercel. It re
 
 ### Authentication flow
 1. User taps **Login**, launching the OAuth consent screen.
-2. After authorization, LeadConnector redirects back to `/callback` (configured in Vercel as `VITE_APP_REDIRECT_URI`).
+2. After authorization, LeadConnector redirects back to `/callback` (set via `VITE_APP_REDIRECT_URI`; defaults to `${window.location.origin}/callback`).
 3. `OAuthCallback` exchanges the code for tokens and stores them via `saveTokens`.
 4. `StaffAuthContext` reads tokens on boot, exposing `isLoggedIn`, `locationId`, `companyId`, and the persisted `role`.
 5. Protected routes (`/dashboard`, `/frontdesk`, `/calendar`) check `isLoggedIn`; role-specific views also assert `role`.
 6. Feature pages request data through `services/staff-api.service.ts`, which wraps the REST calls.
+
+### Local dev (optional OAuth bypass)
+- Set `VITE_DEV_BYPASS_OAUTH=1` to show a "Dev sign in (bypass OAuth)" button on the login screen.
+- If `VITE_DEV_GHL_ACCESS_TOKEN` is also set, the app will auto-bootstrap a session on startup (no redirect to the OAuth consent screen).
+- Configure the injected tenant via `VITE_DEV_GHL_LOCATION_ID` (defaults to `dSMazNc3NkiqdkOVHX1x`).
 
 ### Routing model
 - The app is an SPA; `vercel.json` rewrites everything to `/index.html` so React Router controls navigation.
@@ -43,7 +48,7 @@ The PawHootz Staff Portal is a single page application deployed on Vercel. It re
 
 ### Key constraints
 - **No server DB**: all persistence must use LeadConnector objects (Notes/Tasks/Custom Objects).
-- **Do not alter OAuth callbacks**: Vercel deploy already uses the correct redirect URI.
+- **Keep OAuth callback route stable**: `/callback` must remain a client-side route for the deployed SPA.
 - **SPA routing only**: keep navigation client-side; rewrites handle hard refreshes.
 
 ## Modules

@@ -156,6 +156,18 @@ const VaccineApprovalModal: React.FC<VaccineApprovalModalProps> = ({
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress />
           </Box>
+        ) : error ? (
+          <Box sx={{ textAlign: 'center', py: 4 }}>
+            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+              Couldn't load vaccines
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Please try again. If this persists, check the GoHighLevel connection/token.
+            </Typography>
+            <Button variant="outlined" onClick={loadPendingVaccines} size="small">
+              Retry
+            </Button>
+          </Box>
         ) : vaccines.length === 0 ? (
           <Box sx={{ textAlign: 'center', py: 4 }}>
             <CheckCircleIcon sx={{ fontSize: 64, color: 'success.main', mb: 2 }} />

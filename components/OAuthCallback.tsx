@@ -64,7 +64,7 @@ const OAuthCallback: React.FC = () => {
         
         const storedRole = localStorage.getItem('staff_role') as StaffRole | null;
         const roleTarget = storedRole === 'frontdesk'
-          ? '/frontdesk'
+          ? '/frontdesk/queue'
           : storedRole === 'groomer'
             ? '/dashboard'
             : '/select-role';

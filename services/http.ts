@@ -1,5 +1,5 @@
 import axios, { type AxiosRequestHeaders } from 'axios';
-import { getUserToken } from './oauth.service';
+import { getUserToken, isDevBypassOAuthEnabled } from './oauth.service';
 
 type ApiVersion = '2021-04-15' | '2021-07-28';
 
@@ -41,11 +41,13 @@ api.interceptors.request.use((config) => {
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   } else if (typeof window !== 'undefined') {
-    console.warn('Authentication token missing. Redirecting to login.');
-    if (window.location.pathname !== '/login') {
-      window.setTimeout(() => {
-        window.location.replace('/login');
-      }, 0);
+    if (!isDevBypassOAuthEnabled()) {
+      console.warn('Authentication token missing. Redirecting to login.');
+      if (window.location.pathname !== '/login') {
+        window.setTimeout(() => {
+          window.location.replace('/login');
+        }, 0);
+      }
     }
   }
 

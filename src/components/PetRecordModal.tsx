@@ -17,7 +17,9 @@ import {
   FormHelperText,
   Stack,
   Divider,
-  Chip
+  Chip,
+  FormControlLabel,
+  Switch
 } from '@mui/material';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -68,6 +70,12 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
   const [size, setSize] = useState<PetRecordData['size'] | ''>('');
   const [hairLength, setHairLength] = useState<PetRecordData['hairLength'] | ''>('');
   const [hairThickness, setHairThickness] = useState<PetRecordData['hairThickness'] | ''>('');
+  const [expectedTime, setExpectedTime] = useState<string>('');
+  const [mostRecentYardAssignment, setMostRecentYardAssignment] = useState<string>('');
+  const [mostRecentRunAssignment, setMostRecentRunAssignment] = useState<string>('');
+  const [trainingSessionBalance, setTrainingSessionBalance] = useState<string>('');
+  const [trainingActive, setTrainingActive] = useState<boolean>(false);
+  const [trainingActiveKnown, setTrainingActiveKnown] = useState<boolean>(false);
   const [notes, setNotes] = useState('');
   const [boardedPreviously, setBoardedPreviously] = useState<'yes' | 'no' | ''>('');
   const [profilePicture, setProfilePicture] = useState('');
@@ -99,12 +107,29 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
         const nameValue = (initialData as any).pet || initialData.name || '';
         setName(nameValue);
         setBreed(initialData.breed || '');
-        setSize(initialData.size || '');
-        setHairLength(initialData.hairLength || '');
-        setHairThickness(initialData.hairThickness || '');
-        setNotes(initialData.notes || '');
-        setBoardedPreviously(initialData.boardedPreviously || '');
-        setProfilePicture(initialData.profilePicture || '');
+        setSize(initialData.size || ((initialData as any).animal_size as string) || '');
+        setHairLength(initialData.hairLength || ((initialData as any).hair_length as string) || '');
+        setHairThickness(initialData.hairThickness || ((initialData as any).hair_thickness as string) || '');
+        setExpectedTime((initialData.time as string) || (initialData as any).expected_grooming_time || '');
+        setMostRecentYardAssignment((initialData as any).most_recent_yard_assignment || '');
+        setMostRecentRunAssignment((initialData as any).most_recent_run_assignment || '');
+        setTrainingSessionBalance((initialData as any).training_session_balance || '');
+        if (typeof (initialData as any).trainingActive === 'boolean') {
+          setTrainingActive((initialData as any).trainingActive);
+          setTrainingActiveKnown(true);
+        } else if (typeof (initialData as any).training_active === 'string') {
+          setTrainingActive(['yes', 'true', '1'].includes(((initialData as any).training_active as string).toLowerCase()));
+          setTrainingActiveKnown(true);
+        } else if (typeof (initialData as any).icon_training_client === 'string') {
+          setTrainingActive(['yes', 'true', '1'].includes(((initialData as any).icon_training_client as string).toLowerCase()));
+          setTrainingActiveKnown(true);
+        } else {
+          setTrainingActive(false);
+          setTrainingActiveKnown(false);
+        }
+        setNotes(initialData.notes || ((initialData as any).special_notes_for_pet as string) || '');
+        setBoardedPreviously(initialData.boardedPreviously || ((initialData as any).boarded_previously as string) || '');
+        setProfilePicture(initialData.profilePicture || ((initialData as any).profile_picture as string) || '');
       } else {
         // Create mode: reset form
         setName('');
@@ -112,6 +137,12 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
         setSize('');
         setHairLength('');
         setHairThickness('');
+        setExpectedTime('');
+        setMostRecentYardAssignment('');
+        setMostRecentRunAssignment('');
+        setTrainingSessionBalance('');
+        setTrainingActive(false);
+        setTrainingActiveKnown(false);
         setNotes('');
         setBoardedPreviously('');
         setProfilePicture('');
@@ -137,6 +168,12 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
     setSize('');
     setHairLength('');
     setHairThickness('');
+    setExpectedTime('');
+    setMostRecentYardAssignment('');
+    setMostRecentRunAssignment('');
+    setTrainingSessionBalance('');
+    setTrainingActive(false);
+    setTrainingActiveKnown(false);
     setNotes('');
     setBoardedPreviously('');
     setProfilePicture('');
@@ -268,9 +305,20 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
         size: size || undefined,
         hairLength: hairLength || undefined,
         hairThickness: hairThickness || undefined,
+        ...(expectedTime ? { time: expectedTime, expected_grooming_time: expectedTime } : {}),
         notes: notes.trim() || undefined,
         boardedPreviously: boardedPreviously || undefined,
-        profilePicture: profilePictureUrl || undefined
+        profilePicture: profilePictureUrl || undefined,
+        ...(mostRecentYardAssignment.trim() ? { most_recent_yard_assignment: mostRecentYardAssignment.trim() } : {}),
+        ...(mostRecentRunAssignment.trim() ? { most_recent_run_assignment: mostRecentRunAssignment.trim() } : {}),
+        ...(trainingSessionBalance.trim() ? { training_session_balance: trainingSessionBalance.trim() } : {}),
+        ...(trainingActiveKnown
+          ? {
+              trainingActive,
+              training_active: trainingActive ? 'yes' : 'no',
+              icon_training_client: trainingActive ? 'yes' : 'no'
+            }
+          : {})
       };
 
       let newPetRecordId = petRecordId;
@@ -525,6 +573,84 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
               <MenuItem value="heavy">Heavy</MenuItem>
             </Select>
           </FormControl>
+
+          <FormControl fullWidth>
+            <InputLabel id="expected-time-label">Expected Time</InputLabel>
+            <Select
+              labelId="expected-time-label"
+              value={expectedTime}
+              onChange={(e) => setExpectedTime(e.target.value)}
+              label="Expected Time"
+              disabled={loading}
+              renderValue={(selected) => {
+                if (!selected) {
+                  return (
+                    <Box component="em" sx={{ color: 'text.secondary', fontStyle: 'normal' }}>
+                      Not specified
+                    </Box>
+                  );
+                }
+                return selected === '1' ? '1 Hour' : selected === '2' ? '2 Hours' : selected === '3' ? '3 Hours' : selected;
+              }}
+              MenuProps={{
+                PaperProps: {
+                  sx: {
+                    zIndex: Z_INDEX.NESTED_MODAL + 100
+                  }
+                }
+              }}
+            >
+              <MenuItem value="">
+                <em>Not specified</em>
+              </MenuItem>
+              <MenuItem value="1">1 Hour</MenuItem>
+              <MenuItem value="2">2 Hours</MenuItem>
+              <MenuItem value="3">3 Hours</MenuItem>
+            </Select>
+            <FormHelperText>Used for grooming/scheduling estimates</FormHelperText>
+          </FormControl>
+
+          <TextField
+            fullWidth
+            label="Group Placement (Yard Assignment)"
+            value={mostRecentYardAssignment}
+            onChange={(e) => setMostRecentYardAssignment(e.target.value)}
+            disabled={loading}
+            helperText="Optional"
+          />
+
+          <TextField
+            fullWidth
+            label="Group Placement (Run Assignment)"
+            value={mostRecentRunAssignment}
+            onChange={(e) => setMostRecentRunAssignment(e.target.value)}
+            disabled={loading}
+            helperText="Optional"
+          />
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'stretch', sm: 'center' }}>
+            <TextField
+              fullWidth
+              label="Training Session Balance"
+              value={trainingSessionBalance}
+              onChange={(e) => setTrainingSessionBalance(e.target.value)}
+              disabled={loading}
+              helperText="Optional"
+            />
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={trainingActiveKnown ? trainingActive : false}
+                  onChange={(e) => {
+                    setTrainingActiveKnown(true);
+                    setTrainingActive(e.target.checked);
+                  }}
+                  disabled={loading}
+                />
+              }
+              label={trainingActiveKnown ? (trainingActive ? 'Training Active' : 'Training Not Active') : 'Training Active (Unknown)'}
+            />
+          </Stack>
 
           <FormControl fullWidth>
             <InputLabel id="boarded-previously-label">Boarded Previously</InputLabel>

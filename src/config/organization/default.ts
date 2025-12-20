@@ -47,6 +47,18 @@ const defaultConfig: OrganizationConfig = {
     time: 'time',
     boardedPreviously: 'boardedPreviously'
   },
+
+  // Pet Card configuration (optional)
+  // Fill these in to enable "Open Registration" / "Open Questionnaire" actions from the Pet Card dialog.
+  // URL templates support `{contactId}` and `{petId}` placeholders.
+  petCard: {
+    registrationUrl: '',
+    groomingQuestionnaireUrl: '',
+    registrationCompleteTag: '',
+    registrationStatusFieldId: '',
+    groomingQuestionnaireCompleteTag: '',
+    groomingQuestionnaireStatusFieldId: ''
+  },
   
   // Calendar Configuration
   calendars: [

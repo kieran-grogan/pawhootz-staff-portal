@@ -129,13 +129,15 @@ export const theme = createTheme({
             outlineOffset: 2
           }
         }),
-        containedPrimary: {
-          background: actionGradient,
-          color: '#ffffff',
+        containedPrimary: ({ theme: muiTheme }) => ({
+          backgroundColor: muiTheme.palette.primary.main,
+          backgroundImage: 'none',
+          color: muiTheme.palette.primary.contrastText,
           '&:hover': {
-            background: customGradients.drawer
+            backgroundColor: muiTheme.palette.secondary.main,
+            backgroundImage: 'none'
           }
-        }
+        })
       }
     },
     MuiCard: {

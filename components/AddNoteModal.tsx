@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -19,6 +19,7 @@ interface AddNoteModalProps {
   contactId?: string;
   contactName?: string;
   onNoteAdded?: () => void;
+  initialText?: string;
 }
 
 const AddNoteModal: React.FC<AddNoteModalProps> = ({
@@ -26,12 +27,20 @@ const AddNoteModal: React.FC<AddNoteModalProps> = ({
   onClose,
   contactId,
   contactName,
-  onNoteAdded
+  onNoteAdded,
+  initialText
 }) => {
   const [noteText, setNoteText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setNoteText(initialText ?? '');
+    }
+    // Only re-seed when opening changes or initial text changes.
+  }, [open, initialText]);
 
   const handleNoteChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setNoteText(event.target.value);

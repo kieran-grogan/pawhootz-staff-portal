@@ -55,7 +55,8 @@ import StaffLayout from '../components/StaffLayout';
 import EventTimeline from '../components/EventTimeline';
 import { useStaffAuth } from '@/contexts/StaffAuthContext';
 import {
-  getTodayEvents,
+  getAllLocationEvents,
+  getCalendarEvents,
   getCalendars,
   getTasks,
   updateTaskCompletedStatus,
@@ -227,8 +228,15 @@ const Dashboard: React.FC = () => {
       setError(null);
       
       try {
-        const calendarId = selectedCalendar !== 'all' ? selectedCalendar : undefined;
-        const data = await getTodayEvents(calendarId);
+        const startDate = new Date(selectedDate);
+        startDate.setHours(0, 0, 0, 0);
+        const endDate = new Date(selectedDate);
+        endDate.setHours(23, 59, 59, 999);
+
+        const data =
+          selectedCalendar === 'all'
+            ? await getAllLocationEvents(startDate, endDate)
+            : await getCalendarEvents(selectedCalendar, startDate, endDate);
         
         console.log('Events data:', data);
         

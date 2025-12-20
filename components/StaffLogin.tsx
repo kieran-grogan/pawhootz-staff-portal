@@ -20,13 +20,17 @@ import {
   ArrowForward,
   Verified
 } from '@mui/icons-material';
-import { getAuthorizationUrl } from '@/services/oauth.service';
+import { bootstrapDevBypassSession, getAuthorizationUrl, isDevBypassOAuthEnabled } from '@/services/oauth.service';
 import { alpha } from '@mui/material/styles';
 import { clientConfig } from '@/config/clientConfig';
+import { useNavigate } from 'react-router-dom';
+import { useStaffAuth } from '@/contexts/StaffAuthContext';
 
 const StaffLogin: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const navigate = useNavigate();
+  const { setAuth } = useStaffAuth();
   const { copy, logo, companyName, appName } = clientConfig;
   const gradients = theme.customGradients || {};
   const surfaceGradient =
@@ -56,10 +60,25 @@ const StaffLogin: React.FC = () => {
   const descriptionCopy = copy.loginBlurb || 'Access your personalized dashboard with appointments, customer information, and team collaboration tools.';
   const authWarningCopy = copy.authWarning || 'This portal is restricted to authorized staff members. Customer access is provided through the client portal.';
   const integrationHeading = providerLabel ? `${providerLabel} Integration` : 'Secure Integration';
+  const devBypassEnabled = isDevBypassOAuthEnabled();
 
   const handleLogin = () => {
     // Redirect to GoHighLevel OAuth authorization URL
     window.location.href = getAuthorizationUrl();
+  };
+
+  const handleDevLogin = () => {
+    bootstrapDevBypassSession({ allowMockToken: true, force: true });
+    setAuth(true);
+
+    const storedRole = localStorage.getItem('staff_role');
+    const roleTarget = storedRole === 'frontdesk'
+      ? '/frontdesk/queue'
+      : storedRole === 'groomer'
+        ? '/dashboard'
+        : '/select-role';
+
+    navigate(roleTarget);
   };
 
   return (
@@ -277,7 +296,7 @@ const StaffLogin: React.FC = () => {
                   <Button
                     variant="contained"
                     size="large"
-                    onClick={handleLogin}
+                    onClick={devBypassEnabled ? handleDevLogin : handleLogin}
                     endIcon={<ArrowForward />}
                     sx={{
                       width: '100%',
@@ -324,9 +343,28 @@ const StaffLogin: React.FC = () => {
                       zIndex: 1
                     }}>
                       <Login sx={{ fontSize: { xs: 20, sm: 24 } }} />
-                      {loginButtonLabel}
+                      {devBypassEnabled ? 'Dev sign in (bypass OAuth)' : loginButtonLabel}
                     </Box>
                   </Button>
+
+                  {devBypassEnabled ? (
+                    <Button
+                      variant="outlined"
+                      size="large"
+                      onClick={handleLogin}
+                      sx={{
+                        width: '100%',
+                        mt: 2,
+                        py: { xs: 1.25, sm: 1.5 },
+                        borderRadius: 3,
+                        fontSize: { xs: '0.95rem', sm: '1.05rem' },
+                        fontWeight: 700,
+                        textTransform: 'none'
+                      }}
+                    >
+                      {loginButtonLabel} (OAuth)
+                    </Button>
+                  ) : null}
 
                   {/* Features List */}
                   <Stack 

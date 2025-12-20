@@ -41,7 +41,7 @@
 
 | Location | Issue | Action |
 | --- | --- | --- |
-| `services/oauth.service.ts:6` | Default `REDIRECT_URI` points to `https://champs-staff-7f975b098be9.herokuapp.com/callback`. | Require explicit env var; remove Champion-specific fallback. |
+| `services/oauth.service.ts:6` | Redirect URI must match the current environment. | Prefer `VITE_APP_REDIRECT_URI`; otherwise fall back to `${window.location.origin}/callback` (no tenant-specific hard-coded domain). |
 | `vercel.json` | Neutral rewrite, no action now but ensure deployment metadata updated when app is renamed. |
 
 ---
@@ -188,7 +188,7 @@ Once the above is complete, the codebase will be fully white-label ready for rap
 - src/components/BoardingCapacityPanel.tsx resolves calendars (IDs, labels, icons, palette) from clientConfig.modules.boarding; gradients derive from the theme/accent palette.
 - src/pages/FrontDesk.tsx sources its hero gradient from the shared theme (rontDeskHero) and uses theme alpha overlays/shadows.
 - components/StaffLayout.tsx uses theme/config gradients and alpha overlays for the drawer, navigation, and sign-out controls.
-- Tooling: added "engines.node": ">=20" to package.json, created .nvmrc with 22, and created .env.local with Vite-exposed OAuth vars (VITE_GHL_CLIENT_ID, VITE_GHL_CLIENT_SECRET, VITE_APP_REDIRECT_URI=http://localhost:3000/callback).
+- Tooling: added "engines.node": ">=20" to package.json, created .nvmrc with 22, and created a local env file with Vite-exposed OAuth vars (VITE_GHL_CLIENT_ID, VITE_GHL_CLIENT_SECRET, VITE_APP_REDIRECT_URI=http://localhost:3001/callback).
 - Remaining items: convert any lingering gradient literals in components/CalendarView.tsx and remove Champion fallback in services/oauth.service.ts.
 
 

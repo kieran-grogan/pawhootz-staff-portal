@@ -1,9 +1,81 @@
 import axios from 'axios';
 
+const DEFAULT_DEV_LOCATION_ID = 'dSMazNc3NkiqdkOVHX1x';
+
+const parseBooleanEnv = (value: unknown): boolean => {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const normalized = value.trim().toLowerCase();
+  return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on';
+};
+
+export const isDevBypassOAuthEnabled = (): boolean =>
+  Boolean(import.meta.env.DEV) && (
+    parseBooleanEnv(import.meta.env.VITE_DEV_BYPASS_OAUTH) ||
+    parseBooleanEnv(import.meta.env.VITE_SKIP_OAUTH)
+  );
+
+export type DevBypassBootstrapOptions = {
+  allowMockToken?: boolean;
+  force?: boolean;
+};
+
+export const bootstrapDevBypassSession = (options?: DevBypassBootstrapOptions): boolean => {
+  if (!isDevBypassOAuthEnabled() || typeof window === 'undefined') {
+    return false;
+  }
+
+  const allowMockToken = options?.allowMockToken ?? false;
+  const force = options?.force ?? false;
+
+  if (!force && isAuthenticated()) {
+    return true;
+  }
+
+  const accessToken = (import.meta.env.VITE_DEV_GHL_ACCESS_TOKEN as string | undefined)?.trim();
+  if (!accessToken && !allowMockToken) {
+    return false;
+  }
+
+  const refreshToken = (import.meta.env.VITE_DEV_GHL_REFRESH_TOKEN as string | undefined)?.trim();
+  const locationId =
+    (import.meta.env.VITE_DEV_GHL_LOCATION_ID as string | undefined)?.trim() || DEFAULT_DEV_LOCATION_ID;
+  const companyId = (import.meta.env.VITE_DEV_GHL_COMPANY_ID as string | undefined)?.trim();
+  const userId = (import.meta.env.VITE_DEV_GHL_USER_ID as string | undefined)?.trim();
+
+  localStorage.setItem('ghl_access_token', accessToken || 'dev-bypass-access-token');
+  localStorage.setItem('ghl_refresh_token', refreshToken || 'dev-bypass-refresh-token');
+  localStorage.setItem('ghl_token_expiry', (Date.now() + 1000 * 60 * 60 * 24 * 365 * 10).toString());
+  localStorage.setItem('ghl_location_id', locationId);
+
+  if (companyId) {
+    localStorage.setItem('ghl_company_id', companyId);
+  }
+
+  if (userId) {
+    localStorage.setItem('ghl_user_id', userId);
+  }
+
+  return true;
+};
+
+const getRedirectUri = (): string => {
+  const envRedirectUri = (import.meta.env.VITE_APP_REDIRECT_URI as string | undefined)?.trim();
+  if (envRedirectUri) {
+    return envRedirectUri;
+  }
+
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/callback`;
+  }
+
+  return 'http://localhost:3001/callback';
+};
+
 // Constants from environment variables using Vite's import.meta.env
 const CLIENT_ID = import.meta.env.VITE_GHL_CLIENT_ID || 'default_client_id_if_not_set';
 const CLIENT_SECRET = import.meta.env.VITE_GHL_CLIENT_SECRET || 'default_client_secret_if_not_set';
-const REDIRECT_URI = import.meta.env.VITE_APP_REDIRECT_URI || 'https://strategix-pets-staff-portal-templat.vercel.app/callback';
 
 // Full scope list (as provided) so we won't need to revisit when features expand
 const REQUIRED_SCOPES = [
@@ -128,10 +200,11 @@ const usedCodes = new Set<string>();
  * Generate the OAuth authorization URL
  */
 export const getAuthorizationUrl = (): string => {
+  const redirectUri = getRedirectUri();
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     scope: EFFECTIVE_SCOPES
   });
 
@@ -157,12 +230,12 @@ export const exchangeCodeForToken = async (code: string): Promise<any> => {
     params.append('client_secret', CLIENT_SECRET);
     params.append('grant_type', 'authorization_code');
     params.append('code', code);
-    params.append('redirect_uri', REDIRECT_URI);
+    params.append('redirect_uri', getRedirectUri());
     params.append('user_type', 'Location'); // This parameter is required for GoHighLevel
 
     console.log('Exchanging code for token with params:', {
       client_id: CLIENT_ID,
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: getRedirectUri(),
       user_type: 'Location',
       code: code.substring(0, 10) + '...' // Log only part of the code for security
     });

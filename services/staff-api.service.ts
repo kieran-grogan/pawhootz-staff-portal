@@ -18,8 +18,15 @@ export type Pet = {
   hairLength?: PetRecordData['hairLength'];
   hairThickness?: PetRecordData['hairThickness'];
   time?: string; // Calculated grooming time (1, 2, or 3 hours)
+  expectedGroomingTime?: string; // Raw/legacy expected grooming time value (may differ from `time`)
+  profilePicture?: string; // URL or media file ID (depends on org schema)
+  mostRecentYardAssignment?: string;
+  mostRecentRunAssignment?: string;
+  trainingSessionBalance?: string;
+  trainingActive?: boolean;
   flags?: string[];
   notes?: string;
+  rawProperties?: Record<string, unknown>;
 };
 
 export interface ContactNote {
@@ -751,7 +758,6 @@ export const createContactNote = async (contactId: string, noteText: string): Pr
     const response = await axiosInstance.post(
       `/contacts/${contactId}/notes`,
       {
-        note: noteText,
         body: noteText,
         userId: userId ?? undefined
       },
@@ -1152,19 +1158,39 @@ export const createContactTask = async (contactId: string, input: CreateContactT
     throw new Error('Contact ID is required to create a task.');
   }
 
-  const dueDateValue = input.dueDate
-    ? toTimestamp(input.dueDate) ?? toTimestamp(new Date(input.dueDate))
-    : undefined;
+  const dueDateValue = (() => {
+    if (input.dueDate === undefined || input.dueDate === null || input.dueDate === '') {
+      return undefined;
+    }
 
-  const assignedTo = input.assignedTo ?? (userId ? [userId] : undefined);
+    if (input.dueDate instanceof Date) {
+      return input.dueDate.toISOString();
+    }
+
+    if (typeof input.dueDate === 'string') {
+      const trimmed = input.dueDate.trim();
+      if (!trimmed) {
+        return undefined;
+      }
+      return trimmed;
+    }
+
+    const timestamp = toTimestamp(input.dueDate);
+    if (!timestamp) {
+      return undefined;
+    }
+    return new Date(timestamp).toISOString();
+  })();
+
+  const assignedToValue =
+    input.assignedTo?.[0] ?? (userId ? userId : undefined);
 
   const payload = sanitizeTaskPayload({
     title: input.title,
-    name: input.title,
     body: input.description,
-    description: input.description,
     dueDate: dueDateValue,
-    assignedTo
+    completed: false,
+    assignedTo: assignedToValue
   });
 
   try {
@@ -1189,14 +1215,33 @@ export const createContactTask = async (contactId: string, input: CreateContactT
 };
 
 export const getContactTasks = async (contactId: string, options?: { completed?: boolean }): Promise<StaffTask[]> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const locationId = getLocationId();
+
+  if (!locationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
   if (!contactId) {
     throw new Error('Contact ID is required to fetch contact tasks.');
   }
 
-  return getTasks({
-    contactId,
-    completed: options?.completed ?? false
+  const response = await axiosInstance.get(`/contacts/${contactId}/tasks`, {
+    params: { locationId }
   });
+
+  const rawTasks = Array.isArray(response.data?.tasks)
+    ? response.data.tasks
+    : Array.isArray(response.data)
+      ? response.data
+      : [];
+
+  const targetCompleted = options?.completed ?? false;
+
+  return rawTasks
+    .map((task: unknown) => normalizeTask(task))
+    .filter((task): task is StaffTask => Boolean(task))
+    .filter((task) => Boolean(task.completed) === targetCompleted);
 };
 
 const extractPetIdFromRelation = (relation: unknown): string | null => {
@@ -1279,17 +1324,28 @@ const normalizePet = (record: PetRecord): Pet => {
   // Map 'pet' (API field) to 'name' (internal field)
   const nameValue = properties.pet || properties.name;
   const breedValue = properties.breed;
-  const sizeValue = properties.size;
-  const hairLengthValue = properties.hairLength;
-  const hairThicknessValue = properties.hairThickness;
-  const timeValue = properties.time;
-  const notesValue = properties.notes ?? properties.additionalNotes;
+  const sizeValue = properties.size ?? properties.animal_size;
+  const hairLengthValue = properties.hairLength ?? properties.hair_length;
+  const hairThicknessValue = properties.hairThickness ?? properties.hair_thickness;
+  const timeValue = properties.time ?? properties.expected_grooming_time;
+  const expectedGroomingTimeValue = properties.expected_grooming_time;
+  const notesValue = properties.notes ?? properties.special_notes_for_pet ?? properties.additionalNotes;
+  const profilePictureValue = properties.profilePicture ?? properties.profile_picture;
+  const mostRecentYardAssignmentValue = properties.most_recent_yard_assignment;
+  const mostRecentRunAssignmentValue = properties.most_recent_run_assignment;
+  const trainingSessionBalanceValue = properties.training_session_balance;
+  const trainingActiveValue = properties.trainingActive ?? properties.training_active ?? properties.icon_training_client;
 
   const flags = Object.entries(properties)
     .filter(([key, value]) => {
       if (key === 'name' || key === 'pet' || key === 'breed' || key === 'size' || 
-          key === 'hairLength' || key === 'hairThickness' || key === 'time' || 
-          key === 'notes' || key === 'additionalNotes') {
+          key === 'animal_size' || key === 'hairLength' || key === 'hair_length' ||
+          key === 'hairThickness' || key === 'hair_thickness' ||
+          key === 'time' || key === 'expected_grooming_time' ||
+          key === 'notes' || key === 'special_notes_for_pet' || key === 'additionalNotes' ||
+          key === 'profilePicture' || key === 'profile_picture' ||
+          key === 'most_recent_yard_assignment' || key === 'most_recent_run_assignment' ||
+          key === 'training_session_balance' || key === 'trainingActive' || key === 'training_active') {
         return false;
       }
 
@@ -1314,8 +1370,20 @@ const normalizePet = (record: PetRecord): Pet => {
     hairLength: typeof hairLengthValue === 'string' ? hairLengthValue as PetRecordData['hairLength'] : undefined,
     hairThickness: typeof hairThicknessValue === 'string' ? hairThicknessValue as PetRecordData['hairThickness'] : undefined,
     time: typeof timeValue === 'string' ? timeValue : undefined,
+    expectedGroomingTime: typeof expectedGroomingTimeValue === 'string' ? expectedGroomingTimeValue : undefined,
     notes: typeof notesValue === 'string' ? notesValue : undefined,
-    flags: flags.length > 0 ? flags : undefined
+    profilePicture: typeof profilePictureValue === 'string' ? profilePictureValue : undefined,
+    mostRecentYardAssignment: typeof mostRecentYardAssignmentValue === 'string' ? mostRecentYardAssignmentValue : undefined,
+    mostRecentRunAssignment: typeof mostRecentRunAssignmentValue === 'string' ? mostRecentRunAssignmentValue : undefined,
+    trainingSessionBalance: typeof trainingSessionBalanceValue === 'string' ? trainingSessionBalanceValue : undefined,
+    trainingActive:
+      typeof trainingActiveValue === 'boolean'
+        ? trainingActiveValue
+        : typeof trainingActiveValue === 'string'
+          ? ['yes', 'true', '1'].includes(trainingActiveValue.toLowerCase())
+          : undefined,
+    flags: flags.length > 0 ? flags : undefined,
+    rawProperties: properties as Record<string, unknown>
   };
 };
 
@@ -2829,20 +2897,52 @@ export const searchPendingVaccineRecords = async (
     throw new Error('Location ID not found. Please log in again.');
   }
 
+  const isPendingLike = (value: unknown): boolean => {
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      // Common variants we see from automations / human-entered statuses.
+      return normalized === 'pending' || normalized.startsWith('pending ') || normalized.includes('pending');
+    }
+
+    if (typeof value === 'boolean') {
+      return value === false;
+    }
+
+    if (typeof value === 'number') {
+      return value === 0;
+    }
+
+    return false;
+  };
+
+  const readProperty = (properties: Record<string, unknown>, simpleKey: string): unknown => {
+    if (simpleKey in properties) {
+      return properties[simpleKey];
+    }
+    const fullyQualifiedKey = `custom_objects.vaccine_records.${simpleKey}`;
+    if (fullyQualifiedKey in properties) {
+      return properties[fullyQualifiedKey];
+    }
+    return undefined;
+  };
+
   const normalizeRecord = (record: unknown): VaccineRecord | null => {
     const r = record as Record<string, unknown>;
     const properties = (r.properties ?? {}) as Record<string, unknown>;
     
-    // Check for pending status - check both field name formats
-    const status = properties.status || properties['custom_objects.vaccine_records.status'];
-    if (!status) {
-      return null;
+    // Pending can be represented as `status: "Pending"` or legacy-style `approved: false`.
+    const status = readProperty(properties, 'status');
+    const approved = readProperty(properties, 'approved');
+
+    if (!isPendingLike(status)) {
+      // If status is absent/mismatched, treat "not approved" as pending for legacy records.
+      if (!isPendingLike(approved)) {
+        return null;
+      }
     }
-    
-    const statusValue = typeof status === 'string' ? status : String(status);
-    const normalizedStatus = statusValue.trim().toLowerCase();
-    
-    if (normalizedStatus !== 'pending') {
+
+    const statusValue = status === undefined || status === null ? undefined : String(status);
+    if (statusValue && !isPendingLike(statusValue)) {
       return null;
     }
     
@@ -2850,15 +2950,21 @@ export const searchPendingVaccineRecords = async (
     const normalizedProperties: VaccineRecord['properties'] = {
       ...properties,
       status: statusValue,
-      type: (properties.type || properties['custom_objects.vaccine_records.type']) as string | undefined,
-      vaccine_date: (properties.vaccine_date || properties['custom_objects.vaccine_records.vaccine_date']) as string | undefined,
-      expiration_date: (properties.expiration_date || properties['custom_objects.vaccine_records.expiration_date']) as string | undefined,
-      document: (properties.document || properties['custom_objects.vaccine_records.document']) as string | undefined,
-      notes: (properties.notes || properties['custom_objects.vaccine_records.notes']) as string | undefined
+      type: (readProperty(properties, 'type') ?? readProperty(properties, 'vaccineType')) as string | undefined,
+      vaccine_date: (readProperty(properties, 'vaccine_date') ?? readProperty(properties, 'dateGiven')) as string | undefined,
+      expiration_date: (readProperty(properties, 'expiration_date') ?? readProperty(properties, 'expirationDate')) as string | undefined,
+      document: readProperty(properties, 'document') as string | undefined,
+      notes: readProperty(properties, 'notes') as string | undefined,
+      approved
     };
     
+    const id = typeof r.id === 'string' ? r.id : typeof r._id === 'string' ? r._id : '';
+    if (!id) {
+      return null;
+    }
+
     return {
-      id: typeof r.id === 'string' ? r.id : typeof r._id === 'string' ? r._id : '',
+      id,
       properties: normalizedProperties,
       createdAt: typeof r.createdAt === 'string' ? r.createdAt : undefined,
       updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : undefined
@@ -2866,10 +2972,56 @@ export const searchPendingVaccineRecords = async (
   };
 
   try {
+    // Preferred path: list all records, then filter client-side for pending.
+    // This avoids the search endpoint limitation where only certain fields (e.g., `type`) are searchable.
+    try {
+      const allPendingRecords: VaccineRecord[] = [];
+      const pageLimit = 500;
+      let page = 1;
+
+      while (true) {
+        const response = await axiosInstance.get('/objects/custom_objects.vaccine_records/records', {
+          params: {
+            locationId: resolvedLocationId,
+            page,
+            pageLimit
+          }
+        });
+
+        const records = response.data?.records ?? response.data?.data?.records ?? response.data?.data ?? response.data ?? [];
+        const recordArray = Array.isArray(records) ? records : [];
+
+        const batchPending = recordArray
+          .map(normalizeRecord)
+          .filter((record): record is VaccineRecord => record !== null);
+
+        allPendingRecords.push(...batchPending);
+
+        if (recordArray.length < pageLimit) {
+          return allPendingRecords;
+        }
+
+        page += 1;
+
+        if (page > 50) {
+          console.warn('[Vaccine Search] Reached safety limit of 50 pages on records list endpoint. Stopping pagination.');
+          return allPendingRecords;
+        }
+      }
+    } catch (listError: any) {
+      // Fall back to the search endpoint if listing isn't supported for this tenant/API version.
+      const status = listError?.response?.status;
+      if (status !== 404 && status !== 405) {
+        console.warn('[Vaccine Search] Records list endpoint failed; falling back to search:', listError?.response?.data ?? listError?.message);
+      }
+    }
+
     const allPendingRecords: VaccineRecord[] = [];
     let hasMore = true;
     const pageLimit = 500; // API maximum limit
-    let searchAfter: string[] = [];
+    // NOTE: GHL's records search uses a cursor array ("searchAfter") returned on each record
+    // (typically a tuple like [timestamp, recordId]). Passing only the record ID can trigger 500s.
+    let searchAfter: Array<string | number> = [];
     let totalFetched = 0;
     let pageCount = 0;
 
@@ -2878,7 +3030,12 @@ export const searchPendingVaccineRecords = async (
     // Paginate through all records using searchAfter (cursor-based pagination)
     // Try multiple query strategies to get all records
     const queryStrategies = [
+      '*',     // Some tenants support wildcard/all search
       'a',      // Single letter to match many types
+      'e',
+      'i',
+      'o',
+      'u',
       'test',   // Common vaccine term
       'vaccine', // Another common term
       'shot',   // Another common term
@@ -2887,18 +3044,36 @@ export const searchPendingVaccineRecords = async (
     let queryIndex = 0;
     let currentQuery = queryStrategies[0];
 
+    const postSearch = async (query: string, cursor: Array<string | number>) => {
+      const requestBody: Record<string, unknown> = {
+        locationId: resolvedLocationId,
+        page: 1, // Keep page at 1 when using searchAfter
+        pageLimit: pageLimit,
+        query
+      };
+
+      // Some tenants error when an empty cursor is sent; only send it once we have a real cursor.
+      if (cursor.length > 0) {
+        requestBody.searchAfter = cursor;
+      }
+
+      try {
+        return await axiosInstance.post('/objects/custom_objects.vaccine_records/records/search', requestBody);
+      } catch (err: any) {
+        // Backward-compat: some tenants require searchAfter even on the first request.
+        if (cursor.length === 0 && err.response?.status === 400) {
+          return await axiosInstance.post('/objects/custom_objects.vaccine_records/records/search', {
+            ...requestBody,
+            searchAfter: []
+          });
+        }
+        throw err;
+      }
+    };
+
     while (hasMore) {
       try {
-        const response = await axiosInstance.post(
-          '/objects/custom_objects.vaccine_records/records/search',
-          {
-            locationId: resolvedLocationId,
-            page: 1, // Keep page at 1 when using searchAfter
-            pageLimit: pageLimit,
-            query: currentQuery,
-            searchAfter: searchAfter
-          }
-        );
+        const response = await postSearch(currentQuery, searchAfter);
 
         const records = response.data?.records ?? response.data?.data?.records ?? [];
         
@@ -2929,20 +3104,28 @@ export const searchPendingVaccineRecords = async (
           console.log(`[Vaccine Search] Reached end of records (got ${records.length}, expected ${pageLimit})`);
         } else {
           // Use searchAfter for cursor-based pagination
-          // The searchAfter should contain the ID of the last record from the previous page
-          const lastRecord = records[records.length - 1];
-          if (lastRecord) {
-            const lastId = typeof lastRecord.id === 'string' ? lastRecord.id : typeof (lastRecord as Record<string, unknown>)._id === 'string' ? (lastRecord as Record<string, unknown>)._id : null;
+          // The searchAfter should be taken from the record payload (cursor array), not the record ID.
+          const lastRecord = records[records.length - 1] as Record<string, unknown> | undefined;
+          const lastCursor = lastRecord?.searchAfter;
+
+          if (Array.isArray(lastCursor) && lastCursor.length > 0) {
+            searchAfter = lastCursor as Array<string | number>;
+            console.log(`[Vaccine Search] Continuing pagination with searchAfter cursor: ${JSON.stringify(searchAfter)}`);
+          } else {
+            // Fallback: some responses may not include cursor; try using last ID to avoid hard failure.
+            const lastId = typeof lastRecord?.id === 'string'
+              ? (lastRecord?.id as string)
+              : typeof lastRecord?._id === 'string'
+                ? (lastRecord?._id as string)
+                : null;
+
             if (lastId) {
               searchAfter = [lastId];
-              console.log(`[Vaccine Search] Continuing pagination with searchAfter: ${lastId}`);
+              console.warn(`[Vaccine Search] Missing cursor on last record; falling back to ID-based searchAfter: ${lastId}`);
             } else {
-              console.warn('[Vaccine Search] Could not find ID in last record, stopping pagination');
+              console.warn('[Vaccine Search] Could not determine cursor/ID for pagination, stopping');
               hasMore = false;
             }
-          } else {
-            console.warn('[Vaccine Search] No last record found, stopping pagination');
-            hasMore = false;
           }
           
           // Safety limit: stop after 50 batches (25,000 records) to prevent infinite loops

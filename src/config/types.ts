@@ -64,6 +64,28 @@ export interface GroomingCalendarMapping {
   threeHours?: string;
 }
 
+export interface PetCardConfig {
+  /**
+   * Optional URL template for opening registration from the Pet Card.
+   * Supports `{contactId}` and `{petId}` placeholders.
+   */
+  registrationUrl?: string;
+  /**
+   * Optional URL template for opening the grooming questionnaire from the Pet Card.
+   * Supports `{contactId}` and `{petId}` placeholders.
+   */
+  groomingQuestionnaireUrl?: string;
+
+  /**
+   * Optional completion signals (choose tags or custom fields).
+   * If unset, Pet Card will show "Unknown" status.
+   */
+  registrationCompleteTag?: string;
+  registrationStatusFieldId?: string;
+  groomingQuestionnaireCompleteTag?: string;
+  groomingQuestionnaireStatusFieldId?: string;
+}
+
 export interface OrganizationConfig {
   // Core IDs
   locationId: string;
@@ -86,5 +108,8 @@ export interface OrganizationConfig {
   // Grooming Calendar Mappings
   // Maps grooming time (1, 2, or 3 hours) to specific calendar IDs
   groomingCalendars?: GroomingCalendarMapping;
+
+  // Pet Card configuration (optional)
+  petCard?: PetCardConfig;
 }
 

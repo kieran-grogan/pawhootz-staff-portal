@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Box,
   Container,
@@ -24,8 +24,13 @@ import {
 import { alpha, useTheme } from '@mui/material/styles';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useStaffAuth } from '@/contexts/StaffAuthContext';
+import type { SvgIconComponent } from '@mui/icons-material';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import DashboardIcon from '@mui/icons-material/Dashboard';
+import HolidayVillageIcon from '@mui/icons-material/HolidayVillage';
+import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
+import SchoolIcon from '@mui/icons-material/School';
+import GroupsIcon from '@mui/icons-material/Groups';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
@@ -35,14 +40,23 @@ import { clientConfig } from '@/config/clientConfig';
 
 const DRAWER_WIDTH = 280;
 
+type NavigationItem = {
+  path: string;
+  label: string;
+  icon: SvgIconComponent;
+  description: string;
+};
+
 interface StaffLayoutProps {
   children: React.ReactNode;
+  navigationItems?: NavigationItem[];
+  navigationLabel?: string;
 }
 
-const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
+const StaffLayout: React.FC<StaffLayoutProps> = ({ children, navigationItems: navigationItemsProp, navigationLabel }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isLoggedIn, logout } = useStaffAuth();
+  const { logout, role } = useStaffAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const isMobile = useMediaQuery((muiTheme: Theme) => muiTheme.breakpoints.down('lg'));
   const isTablet = useMediaQuery((muiTheme: Theme) => muiTheme.breakpoints.down('md'));
@@ -75,20 +89,78 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
     return location.pathname === path;
   };
 
-  const navigationItems = [
-    {
-      path: '/dashboard',
-      label: 'Dashboard',
-      icon: DashboardIcon,
-      description: 'Overview & Today\'s Schedule'
-    },
-    {
-      path: '/calendar',
-      label: 'Calendar',
-      icon: CalendarTodayIcon,
-      description: 'Full Schedule View'
+  const defaultNavigationItems = useMemo<NavigationItem[]>(() => {
+    if (role === 'frontdesk') {
+      return [
+        {
+          path: '/dashboard',
+          label: 'Dashboard',
+          icon: DashboardIcon,
+          description: 'Today’s schedule and tasks'
+        },
+        {
+          path: '/frontdesk/queue',
+          label: 'Client Queue',
+          icon: FormatListBulletedIcon,
+          description: 'Manage arrivals and status updates'
+        },
+        {
+          path: '/frontdesk/boarding',
+          label: 'Boarding Houses',
+          icon: HolidayVillageIcon,
+          description: 'Check boarding occupancy'
+        },
+        {
+          path: '/daycare',
+          label: 'Daycare',
+          icon: GroupsIcon,
+          description: 'Daycare check-ins and yard status'
+        },
+        {
+          path: '/training',
+          label: 'Training',
+          icon: SchoolIcon,
+          description: 'Lessons and progress tracking'
+        },
+        {
+          path: '/calendar',
+          label: 'Calendar',
+          icon: CalendarTodayIcon,
+          description: 'Full Schedule View'
+        }
+      ];
     }
-  ];
+
+    return [
+      {
+        path: '/dashboard',
+        label: 'Dashboard',
+        icon: DashboardIcon,
+        description: 'Today’s schedule and tasks'
+      },
+      {
+        path: '/daycare',
+        label: 'Daycare',
+        icon: GroupsIcon,
+        description: 'Daycare check-ins and yard status'
+      },
+      {
+        path: '/training',
+        label: 'Training',
+        icon: SchoolIcon,
+        description: 'Lessons and progress tracking'
+      },
+      {
+        path: '/calendar',
+        label: 'Calendar',
+        icon: CalendarTodayIcon,
+        description: 'Full Schedule View'
+      }
+    ];
+  }, [role]);
+
+  const navigationItems = navigationItemsProp ?? defaultNavigationItems;
+  const navigationTitle = navigationLabel ?? (role === 'frontdesk' ? 'SECTIONS' : 'NAVIGATION');
 
   const drawerContent = (
     <Box
@@ -217,7 +289,7 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children }) => {
           py: 1,
           display: 'block'
         }}>
-          NAVIGATION
+          {navigationTitle}
         </Typography>
         
         <List sx={{ p: 0 }}>
