@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "ghl:inspect:vaccine": "node scripts/ghl-inspect-vaccine-config.mjs",
+    "ghl:smoke:vaccine": "node scripts/ghl-smoke-test-vaccines.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.11.1",

@@ -66,6 +66,126 @@ interface EventsPayload {
 
 // CONTACT_PET_ASSOCIATION_ID is now loaded from config
 
+// Vaccine custom object key (env override + safe fallback list)
+const LEGACY_VACCINE_OBJECT_KEY = 'custom_objects.vaccine_records';
+const CONFIGURED_VACCINE_OBJECT_KEY = ((import.meta as any)?.env?.VITE_GHL_VACCINE_OBJECT_KEY as string | undefined) || '';
+const VACCINE_OBJECT_KEYS = [
+  CONFIGURED_VACCINE_OBJECT_KEY || LEGACY_VACCINE_OBJECT_KEY,
+  LEGACY_VACCINE_OBJECT_KEY,
+].filter(Boolean) as string[];
+const VACCINE_FIELD_PREFIXES = [
+  CONFIGURED_VACCINE_OBJECT_KEY || LEGACY_VACCINE_OBJECT_KEY,
+  LEGACY_VACCINE_OBJECT_KEY,
+].filter(Boolean) as string[];
+
+const getVaccineProperty = (properties: Record<string, unknown>, key: string) => {
+  if (key in properties) return properties[key];
+  for (const prefix of VACCINE_FIELD_PREFIXES) {
+    const qualified = `${prefix}.${key}`;
+    if (qualified in properties) return properties[qualified];
+  }
+  return undefined;
+};
+
+const getVaccineRecordAnyKey = async (
+  axiosInstance: ReturnType<typeof getAuthenticatedAxios>,
+  vaccineId: string,
+  resolvedLocationId: string,
+) => {
+  for (const objectKey of VACCINE_OBJECT_KEYS) {
+    try {
+      return await axiosInstance.get(`/objects/${objectKey}/records/${vaccineId}`, {
+        params: { locationId: resolvedLocationId },
+      });
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 404 || status === 422) continue;
+      throw err;
+    }
+  }
+  return null;
+};
+
+const getVaccineRecordsListAnyKey = async (
+  axiosInstance: ReturnType<typeof getAuthenticatedAxios>,
+  resolvedLocationId: string,
+  page: number,
+  pageLimit: number,
+) => {
+  for (const objectKey of VACCINE_OBJECT_KEYS) {
+    try {
+      return await axiosInstance.get(`/objects/${objectKey}/records`, {
+        params: { locationId: resolvedLocationId, page, pageLimit },
+      });
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 404 || status === 422 || status === 405) continue;
+      throw err;
+    }
+  }
+  return null;
+};
+
+const postVaccineSearchAnyKey = async (
+  axiosInstance: ReturnType<typeof getAuthenticatedAxios>,
+  body: Record<string, unknown>,
+  options: { includeEmptyCursor?: boolean } = {},
+) => {
+  for (const objectKey of VACCINE_OBJECT_KEYS) {
+    try {
+      return await axiosInstance.post(`/objects/${objectKey}/records/search`, body);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      // Backward-compat: some tenants require searchAfter even on the first request.
+      if (options.includeEmptyCursor && status === 400) {
+        return await axiosInstance.post(`/objects/${objectKey}/records/search`, {
+          ...body,
+          searchAfter: [],
+        });
+      }
+      if (status === 404 || status === 422) continue;
+      throw err;
+    }
+  }
+  return null;
+};
+
+const putVaccineRecordAnyKey = async (
+  axiosInstance: ReturnType<typeof getAuthenticatedAxios>,
+  vaccineRecordId: string,
+  body: Record<string, unknown>,
+  resolvedLocationId: string,
+) => {
+  for (const objectKey of VACCINE_OBJECT_KEYS) {
+    try {
+      return await axiosInstance.put(`/objects/${objectKey}/records/${vaccineRecordId}`, body, {
+        params: { locationId: resolvedLocationId },
+      });
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 404 || status === 422) continue;
+      throw err;
+    }
+  }
+  return null;
+};
+
+const postVaccineRecordAnyKey = async (
+  axiosInstance: ReturnType<typeof getAuthenticatedAxios>,
+  body: Record<string, unknown>,
+) => {
+  for (const objectKey of VACCINE_OBJECT_KEYS) {
+    try {
+      return await axiosInstance.post(`/objects/${objectKey}/records`, body);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 404 || status === 422) continue;
+      throw err;
+    }
+  }
+  return null;
+};
+
 const toEventsPayload = (data: unknown): EventsPayload => {
   if (typeof data === 'object' && data !== null && 'events' in data) {
     const events = (data as { events?: unknown }).events;
@@ -2785,11 +2905,15 @@ export interface GetVaccineRecordsResponse {
  */
 export const getPetVaccineRecords = async (
   petRecordId: string,
-  associationId: string,
+  associationId: string | string[],
   locationId?: string
 ): Promise<GetVaccineRecordsResponse> => {
   const axiosInstance = getAuthenticatedAxios();
   const resolvedLocationId = locationId ?? getLocationId();
+  const associationIds = Array.isArray(associationId) ? associationId : [associationId];
+  const normalizedAssociationIds = associationIds
+    .map((id) => (typeof id === 'string' ? id.trim() : ''))
+    .filter(Boolean);
 
   if (!resolvedLocationId) {
     throw new Error('Location ID not found. Please log in again.');
@@ -2799,45 +2923,58 @@ export const getPetVaccineRecords = async (
     throw new Error('Pet record ID is required');
   }
 
-  if (!associationId) {
+  if (normalizedAssociationIds.length === 0) {
     throw new Error('Association ID is required');
   }
 
   try {
-    // Get vaccine associations for this pet
-    const response = await axiosInstance.get(`/associations/relations/${petRecordId}`, {
-      params: {
-        locationId: resolvedLocationId,
-        associationIds: associationId
-      }
-    });
+    // Get vaccine associations for this pet (support multiple association IDs during migrations)
+    const relationsBatches = await Promise.all(
+      normalizedAssociationIds.map(async (assocId) => {
+        try {
+          const response = await axiosInstance.get(`/associations/relations/${petRecordId}`, {
+            params: {
+              locationId: resolvedLocationId,
+              associationIds: assocId
+            }
+          });
 
-    const relations = Array.isArray(response.data?.relations)
-      ? response.data.relations
-      : Array.isArray(response.data)
-        ? response.data
-        : [];
+          const relations = Array.isArray(response.data?.relations)
+            ? response.data.relations
+            : Array.isArray(response.data)
+              ? response.data
+              : [];
+
+          return relations;
+        } catch (err: any) {
+          // If one association ID is missing/invalid for a tenant, keep going.
+          if (err?.response?.status === 404) return [];
+          throw err;
+        }
+      })
+    );
+
+    const relations = relationsBatches.flat();
 
     // Fetch vaccine record details for each relation
-    const vaccineIds = relations
-      .map((relation: unknown) => {
-        const r = relation as Record<string, unknown>;
-        // The vaccine record ID is in secondRecordId (pet is first, vaccine is second)
-        return typeof r.secondRecordId === 'string' ? r.secondRecordId : null;
-      })
-      .filter((id): id is string => Boolean(id));
+    const vaccineIds = Array.from(
+      new Set(
+        relations
+          .map((relation: unknown) => {
+            const r = relation as Record<string, unknown>;
+            // The vaccine record ID is in secondRecordId (pet is first, vaccine is second)
+            return typeof r.secondRecordId === 'string' ? r.secondRecordId : null;
+          })
+          .filter((id): id is string => Boolean(id))
+      )
+    );
 
     // Fetch all vaccine records
     const vaccineRecords = await Promise.all(
       vaccineIds.map(async (vaccineId) => {
         try {
-          const vaccineResponse = await axiosInstance.get(
-            `/objects/custom_objects.vaccine_records/records/${vaccineId}`,
-            {
-              params: { locationId: resolvedLocationId }
-            }
-          );
-          const record = vaccineResponse.data?.record ?? vaccineResponse.data;
+          const vaccineResponse = await getVaccineRecordAnyKey(axiosInstance, vaccineId, resolvedLocationId);
+          const record = vaccineResponse?.data?.record ?? vaccineResponse?.data;
           return {
             id: record?.id ?? record?._id ?? vaccineId,
             properties: record?.properties ?? {},
@@ -2856,7 +2993,7 @@ export const getPetVaccineRecords = async (
         const r = relation as Record<string, unknown>;
         return {
           id: typeof r.id === 'string' ? r.id : typeof r._id === 'string' ? r._id : '',
-          associationId: typeof r.associationId === 'string' ? r.associationId : associationId,
+          associationId: typeof r.associationId === 'string' ? r.associationId : normalizedAssociationIds[0],
           firstRecordId: typeof r.firstRecordId === 'string' ? r.firstRecordId : '',
           secondRecordId: typeof r.secondRecordId === 'string' ? r.secondRecordId : '',
           locationId: typeof r.locationId === 'string' ? r.locationId : resolvedLocationId,
@@ -2915,16 +3052,8 @@ export const searchPendingVaccineRecords = async (
     return false;
   };
 
-  const readProperty = (properties: Record<string, unknown>, simpleKey: string): unknown => {
-    if (simpleKey in properties) {
-      return properties[simpleKey];
-    }
-    const fullyQualifiedKey = `custom_objects.vaccine_records.${simpleKey}`;
-    if (fullyQualifiedKey in properties) {
-      return properties[fullyQualifiedKey];
-    }
-    return undefined;
-  };
+  const readProperty = (properties: Record<string, unknown>, simpleKey: string): unknown =>
+    getVaccineProperty(properties, simpleKey);
 
   const normalizeRecord = (record: unknown): VaccineRecord | null => {
     const r = record as Record<string, unknown>;
@@ -2980,13 +3109,8 @@ export const searchPendingVaccineRecords = async (
       let page = 1;
 
       while (true) {
-        const response = await axiosInstance.get('/objects/custom_objects.vaccine_records/records', {
-          params: {
-            locationId: resolvedLocationId,
-            page,
-            pageLimit
-          }
-        });
+        const response = await getVaccineRecordsListAnyKey(axiosInstance, resolvedLocationId, page, pageLimit);
+        if (!response) throw new Error('Vaccine object key not found (records list).');
 
         const records = response.data?.records ?? response.data?.data?.records ?? response.data?.data ?? response.data ?? [];
         const recordArray = Array.isArray(records) ? records : [];
@@ -3057,18 +3181,11 @@ export const searchPendingVaccineRecords = async (
         requestBody.searchAfter = cursor;
       }
 
-      try {
-        return await axiosInstance.post('/objects/custom_objects.vaccine_records/records/search', requestBody);
-      } catch (err: any) {
-        // Backward-compat: some tenants require searchAfter even on the first request.
-        if (cursor.length === 0 && err.response?.status === 400) {
-          return await axiosInstance.post('/objects/custom_objects.vaccine_records/records/search', {
-            ...requestBody,
-            searchAfter: []
-          });
-        }
-        throw err;
-      }
+      const response = await postVaccineSearchAnyKey(axiosInstance, requestBody, {
+        includeEmptyCursor: cursor.length === 0,
+      });
+      if (!response) throw new Error('Vaccine object key not found (search).');
+      return response;
     };
 
     while (hasMore) {
@@ -3217,15 +3334,8 @@ export const updateVaccineStatus = async (
       }
     };
 
-    const response = await axiosInstance.put(
-      `/objects/custom_objects.vaccine_records/records/${vaccineRecordId}`,
-      requestBody,
-      {
-        params: {
-          locationId: resolvedLocationId
-        }
-      }
-    );
+    const response = await putVaccineRecordAnyKey(axiosInstance, vaccineRecordId, requestBody, resolvedLocationId);
+    if (!response) throw new Error('Vaccine record not found under any known object key.');
 
     return { succeeded: true };
   } catch (error: any) {
@@ -3249,19 +3359,12 @@ export const updateVaccineStatus = async (
         console.log('[Vaccine Update] Retrying with full field key format...');
         const retryBody = {
           properties: {
-            'custom_objects.vaccine_records.status': status
+            [`${VACCINE_FIELD_PREFIXES[0]}.status`]: status
           }
         };
         
-        await axiosInstance.put(
-          `/objects/custom_objects.vaccine_records/records/${vaccineRecordId}`,
-          retryBody,
-          {
-            params: {
-              locationId: resolvedLocationId
-            }
-          }
-        );
+        const retryRes = await putVaccineRecordAnyKey(axiosInstance, vaccineRecordId, retryBody, resolvedLocationId);
+        if (!retryRes) throw new Error('Vaccine record not found under any known object key.');
         
         return { succeeded: true };
       } catch (retryError: any) {
@@ -3351,7 +3454,8 @@ export const createVaccineRecord = async (
       locationId: resolvedLocationId
     };
 
-    const response = await axiosInstance.post('/objects/custom_objects.vaccine_records/records', requestBody);
+    const response = await postVaccineRecordAnyKey(axiosInstance, requestBody);
+    if (!response) throw new Error('Vaccine object key not found (create).');
 
     const responseData = response.data?.record ?? response.data;
     

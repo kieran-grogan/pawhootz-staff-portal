@@ -12,6 +12,13 @@
 import { OrganizationConfig } from './types';
 import defaultConfig from './organization/default';
 
+const getOptionalEnvString = (key: string): string | null => {
+  if (typeof window !== 'undefined') {
+    return ((import.meta as any)?.env?.[key] as string | undefined) || null;
+  }
+  return (process.env[key] as string | undefined) || null;
+};
+
 /**
  * Get the organization ID from environment variables
  */
@@ -86,6 +93,21 @@ const initializeConfig = async (): Promise<OrganizationConfig> => {
   } else {
     console.log('Using default configuration (ORG_ID not set)');
     config = defaultConfig;
+  }
+
+  // Optional env overrides (useful for aligning multiple portals without code changes)
+  const envPetVaccineAssociationId = getOptionalEnvString('VITE_GHL_PET_VACCINE_ASSOCIATION_ID');
+  if (envPetVaccineAssociationId) {
+    const trimmed = envPetVaccineAssociationId.trim();
+    if (trimmed) {
+      const existing = Array.isArray(config.petVaccineAssociationIds) ? config.petVaccineAssociationIds : [];
+      const merged = [trimmed, ...existing.filter((id) => id && id !== trimmed)];
+      config = {
+        ...config,
+        petVaccineAssociationId: trimmed,
+        petVaccineAssociationIds: merged
+      };
+    }
   }
 
   // Validate configuration

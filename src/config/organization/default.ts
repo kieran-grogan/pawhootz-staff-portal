@@ -16,7 +16,14 @@ const defaultConfig: OrganizationConfig = {
   locationId: 'dSMazNc3NkiqdkOVHX1x', // From calendar data
   petObjectKey: 'custom_objects.pets',
   contactPetAssociationId: '6906285c6217e8b47daf7816', // Contact-Pet association ID (contact_custom_pets)
-  petVaccineAssociationId: '68dd7b36450c11e1da043cc5', // Pet-Vaccine association ID (key: "vaccine")
+  // Pet↔Vaccine association IDs (keep both for safe migration / cross-portal compatibility).
+  // - Client Portal typically uses: key "pet_vaccine_records"
+  // - Staff Portal historically used: key "vaccine"
+  petVaccineAssociationIds: [
+    '68dd7b36450c11e1da043cc5', // key: "vaccine"
+    '690628651e8d5f9dee9dd0e2'  // key: "pet_vaccine_records" (legacy)
+  ],
+  petVaccineAssociationId: '68dd7b36450c11e1da043cc5', // Primary Pet-Vaccine association ID
   
   // Custom Field IDs
   // Note: These are placeholder values - update with actual field IDs from your GHL instance

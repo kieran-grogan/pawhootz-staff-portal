@@ -92,6 +92,11 @@ export interface OrganizationConfig {
   petObjectKey: string; // 'custom_objects.pets'
   contactPetAssociationId: string;
   petVaccineAssociationId?: string; // Pet-Vaccine association ID
+  /**
+   * Optional list of Pet↔Vaccine association IDs to query (in priority order).
+   * First entry is treated as the primary ID for creating new associations.
+   */
+  petVaccineAssociationIds?: string[];
   
   // Custom Field IDs
   fields: CustomFieldIds;

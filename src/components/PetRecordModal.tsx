@@ -361,11 +361,16 @@ const PetRecordModal: React.FC<PetRecordModalProps> = ({
         const vaccineRecordId = vaccineResponse.record.id;
 
         // Associate vaccine record with pet
-        if (config.petVaccineAssociationId) {
+        const primaryVaccineAssociationId =
+          (Array.isArray(config.petVaccineAssociationIds) && config.petVaccineAssociationIds.length > 0
+            ? config.petVaccineAssociationIds[0]
+            : config.petVaccineAssociationId) || '';
+
+        if (primaryVaccineAssociationId) {
           await createPetVaccineAssociation(
             newPetRecordId,
             vaccineRecordId,
-            config.petVaccineAssociationId,
+            primaryVaccineAssociationId,
             locationId
           );
         } else {

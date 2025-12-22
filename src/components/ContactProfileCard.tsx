@@ -90,7 +90,13 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
         setPets(fetchedPets);
 
         // Load vaccines for each pet
-        if (fetchedPets.length > 0 && config.petVaccineAssociationId) {
+        const vaccineAssociationIds = Array.isArray(config.petVaccineAssociationIds) && config.petVaccineAssociationIds.length > 0
+          ? config.petVaccineAssociationIds
+          : config.petVaccineAssociationId
+            ? [config.petVaccineAssociationId]
+            : [];
+
+        if (fetchedPets.length > 0 && vaccineAssociationIds.length > 0) {
           const locationId = getLocationId();
           const vaccinesMap: Record<string, VaccineRecord[]> = {};
           
@@ -99,7 +105,7 @@ const ContactProfileCard: React.FC<ContactProfileCardProps> = ({
               try {
                 const vaccineResponse = await getPetVaccineRecords(
                   pet.id,
-                  config.petVaccineAssociationId!,
+                  vaccineAssociationIds,
                   locationId
                 );
                 vaccinesMap[pet.id] = vaccineResponse.records;
