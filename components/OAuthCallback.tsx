@@ -62,15 +62,10 @@ const OAuthCallback: React.FC = () => {
         // Clear the URL parameters to prevent re-processing on navigation
         window.history.replaceState({}, document.title, window.location.pathname);
         
-        const storedRole = localStorage.getItem('staff_role') as StaffRole | null;
-        const roleTarget = storedRole === 'frontdesk'
-          ? '/frontdesk/queue'
-          : storedRole === 'groomer'
-            ? '/dashboard'
-            : '/select-role';
-
+        // Always redirect to role selection page after OAuth
+        // The RoleChooser component will handle redirecting if a role is already stored
         setTimeout(() => {
-          navigate(roleTarget);
+          navigate('/select-role');
         }, 800);
       } catch (err: any) {
         console.error('OAuth callback error:', err);

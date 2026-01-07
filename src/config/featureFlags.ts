@@ -7,11 +7,17 @@
 export interface FeatureFlags {
   // Phase 3: Timeline View (experimental)
   enableTimelineView: boolean;
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  enableMockData: boolean;
 }
 
 const featureFlags: FeatureFlags = {
   // Phase 3: Timeline View (disabled by default - enable for testing)
-  enableTimelineView: false,
+  enableTimelineView: true,
+  // ⚠️ TEMPORARY: Set to true to use mock data instead of API calls
+  // REMOVE this flag and all mock data when real API is integrated
+  // Automatically enable mock data in development mode to prevent API errors during UI development
+  enableMockData: import.meta.env.DEV, // Enable in dev mode, disable in production
 };
 
 /**

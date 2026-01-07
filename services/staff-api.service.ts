@@ -2,6 +2,8 @@ import api from './http';
 import { getLocationId, getTokens } from './oauth.service';
 import { CustomFieldValue } from '@/types/api.types';
 import config from '@/config';
+import { isFeatureEnabled } from '@/config/featureFlags';
+import { mockAppointments, getMockPetsForAppointment, getMockContact } from '@/utils/mockData';
 
 export interface Calendar {
   id: string;
@@ -27,6 +29,17 @@ export type Pet = {
   flags?: string[];
   notes?: string;
   rawProperties?: Record<string, unknown>;
+  // Safety flags and management fields
+  biteHistory?: boolean;
+  dogAggressive?: boolean;
+  privatePlayRequired?: boolean;
+  vaccineReviewStatus?: 'Not Submitted' | 'Pending Review' | 'Approved' | 'Rejected' | 'Expired';
+  waiversComplete?: boolean;
+  staffSafetyNotes?: string;
+  roomTierAssigned?: 'Standard' | 'Suite' | 'Deluxe Suite' | 'KK';
+  trainingTier?: 'Unassigned' | 'Beginner' | 'Intermediate' | 'Advanced';
+  orientationCompleted?: boolean;
+  consultationCompleted?: boolean;
 };
 
 export interface ContactNote {
@@ -353,6 +366,50 @@ export const getUserId = (): string | null => {
  * Get all calendars for the authenticated location
  */
 export const getCalendars = async () => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    console.warn('⚠️ Using MOCK DATA for getCalendars - This is temporary for UI development');
+    return {
+      calendars: [
+        {
+          id: 'mock-calendar-grooming',
+          name: 'Grooming Services',
+          eventColor: '#FF6B6B'
+        },
+        {
+          id: 'mock-calendar-boarding',
+          name: 'Lodging/Boarding Services',
+          eventColor: '#4ECDC4'
+        },
+        {
+          id: 'mock-calendar-daycare',
+          name: 'Daycare Services',
+          eventColor: '#95E1D3'
+        },
+        {
+          id: 'mock-calendar-training',
+          name: 'Training Services',
+          eventColor: '#F38181'
+        },
+        {
+          id: 'GmhrXLC9VYsmFNLXWg1x',
+          name: 'North Wing',
+          eventColor: '#FF9800'
+        },
+        {
+          id: 'Mio0TwZKlZRwXEQIJ1FC',
+          name: 'Central Wing',
+          eventColor: '#00BCD4'
+        },
+        {
+          id: 'RPGNTsMRo8yJpuALjPOM',
+          name: 'South Wing',
+          eventColor: '#9C27B0'
+        }
+      ]
+    };
+  }
+
   const locationId = getLocationId();
   
   if (!locationId) {
@@ -380,6 +437,14 @@ export const getCalendars = async () => {
  * Get all calendar groups for the authenticated location
  */
 export const getCalendarGroups = async () => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    console.warn('⚠️ Using MOCK DATA for getCalendarGroups - This is temporary for UI development');
+    return {
+      groups: []
+    };
+  }
+
   const locationId = getLocationId();
   
   if (!locationId) {
@@ -406,6 +471,20 @@ export const getCalendarGroups = async () => {
  * Get events for all calendars in the location (admin view)
  */
 export const getAllLocationEvents = async (startDate: Date, endDate: Date): Promise<any> => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    console.warn('⚠️ Using MOCK DATA for getAllLocationEvents - This is temporary for UI development');
+    const startTime = startDate.getTime();
+    const endTime = endDate.getTime();
+    
+    // Filter mock appointments by date range
+    const filteredEvents = mockAppointments.filter(event => {
+      return event.startTime >= startTime && event.startTime <= endTime;
+    });
+    
+    return { events: filteredEvents };
+  }
+
   const locationId = getLocationId();
 
   if (!locationId) {
@@ -476,6 +555,22 @@ export const getCalendarEvents = async (
   startDate: Date, 
   endDate: Date
 ): Promise<any> => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    console.warn('⚠️ Using MOCK DATA for getCalendarEvents - This is temporary for UI development');
+    const startTime = startDate.getTime();
+    const endTime = endDate.getTime();
+    
+    // Filter mock appointments by date range and calendar ID
+    const filteredEvents = mockAppointments.filter(event => {
+      const matchesDate = event.startTime >= startTime && event.startTime <= endTime;
+      const matchesCalendar = !calendarId || event.calendarId === calendarId;
+      return matchesDate && matchesCalendar;
+    });
+    
+    return { events: filteredEvents };
+  }
+
   const locationId = getLocationId();
   
   if (!locationId) {
@@ -505,6 +600,26 @@ export const getCalendarEvents = async (
  * Docs: https://marketplace.gohighlevel.com/docs/ghl/calendars/calendars#get-calendar
  */
 export const getCalendarById = async (calendarId: string): Promise<Record<string, unknown>> => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    console.warn('⚠️ Using MOCK DATA for getCalendarById - This is temporary for UI development');
+    
+    // Return mock calendar data with capacity
+    const mockCalendar: Record<string, unknown> = {
+      id: calendarId,
+      name: calendarId.includes('north') ? 'North Wing' : 
+            calendarId.includes('central') ? 'Central Wing' : 
+            calendarId.includes('south') ? 'South Wing' : 
+            'Boarding Calendar',
+      capacity: 10, // Default capacity
+      eventColor: calendarId.includes('north') ? '#FF9800' : 
+                  calendarId.includes('central') ? '#00BCD4' : 
+                  calendarId.includes('south') ? '#9C27B0' : '#4ECDC4'
+    };
+    
+    return mockCalendar;
+  }
+
   const locationId = getLocationId();
 
   if (!locationId) {
@@ -695,6 +810,16 @@ export const getEventsForDateRange = async (
 
 // Get contact details (for appointment attendees)
 export const getContact = async (contactId: string): Promise<any> => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    const mockContact = getMockContact(contactId);
+    if (mockContact) {
+      console.warn('⚠️ Using MOCK DATA for getContact - This is temporary for UI development');
+      return { contact: mockContact };
+    }
+    // If mock contact not found, fall through to real API
+  }
+
   try {
     const axiosInstance = getAuthenticatedAxios();
     const locationId = getLocationId();
@@ -1439,6 +1564,13 @@ const fetchPetRecord = async (petId: string): Promise<PetRecord | null> => {
   return record as PetRecord;
 };
 
+const isTruthyYes = (value: unknown): boolean => {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') return ['yes', 'true', '1'].includes(value.trim().toLowerCase());
+  if (typeof value === 'number') return value > 0;
+  return false;
+};
+
 const normalizePet = (record: PetRecord): Pet => {
   const properties = record.properties ?? {};
   // Map 'pet' (API field) to 'name' (internal field)
@@ -1456,16 +1588,39 @@ const normalizePet = (record: PetRecord): Pet => {
   const trainingSessionBalanceValue = properties.training_session_balance;
   const trainingActiveValue = properties.trainingActive ?? properties.training_active ?? properties.icon_training_client;
 
+  // Safety flags and management fields
+  const biteHistoryValue = properties.biteHistory ?? properties.bite_history ?? properties.PET_BiteHistory;
+  const dogAggressiveValue = properties.dogAggressive ?? properties.dog_aggressive ?? properties.PET_DogAggressive;
+  const privatePlayRequiredValue = properties.privatePlayRequired ?? properties.private_play_required ?? properties.PET_PrivatePlayRequired;
+  const vaccineReviewStatusValue = properties.vaccineReviewStatus ?? properties.vaccine_review_status ?? properties.PET_VaccineReviewStatus;
+  const staffSafetyNotesValue = properties.staffSafetyNotes ?? properties.staff_safety_notes ?? properties.PET_StaffSafetyNotes;
+  const roomTierAssignedValue = properties.roomTierAssigned ?? properties.room_tier_assigned ?? properties.PET_RoomTierAssigned;
+  const trainingTierValue = properties.trainingTier ?? properties.training_tier ?? properties.PET_TrainingTier;
+  const orientationCompletedValue = properties.orientationCompleted ?? properties.orientation_completed ?? properties.PET_OrientationCompleted;
+  const consultationCompletedValue = properties.consultationCompleted ?? properties.consultation_completed ?? properties.PET_ConsultationCompleted;
+
   const flags = Object.entries(properties)
     .filter(([key, value]) => {
-      if (key === 'name' || key === 'pet' || key === 'breed' || key === 'size' || 
-          key === 'animal_size' || key === 'hairLength' || key === 'hair_length' ||
-          key === 'hairThickness' || key === 'hair_thickness' ||
-          key === 'time' || key === 'expected_grooming_time' ||
-          key === 'notes' || key === 'special_notes_for_pet' || key === 'additionalNotes' ||
-          key === 'profilePicture' || key === 'profile_picture' ||
-          key === 'most_recent_yard_assignment' || key === 'most_recent_run_assignment' ||
-          key === 'training_session_balance' || key === 'trainingActive' || key === 'training_active') {
+      // Exclude known fields from flags
+      const excludedKeys = [
+        'name', 'pet', 'breed', 'size', 'animal_size',
+        'hairLength', 'hair_length', 'hairThickness', 'hair_thickness',
+        'time', 'expected_grooming_time',
+        'notes', 'special_notes_for_pet', 'additionalNotes',
+        'profilePicture', 'profile_picture',
+        'most_recent_yard_assignment', 'most_recent_run_assignment',
+        'training_session_balance', 'trainingActive', 'training_active',
+        'biteHistory', 'bite_history', 'PET_BiteHistory',
+        'dogAggressive', 'dog_aggressive', 'PET_DogAggressive',
+        'privatePlayRequired', 'private_play_required', 'PET_PrivatePlayRequired',
+        'vaccineReviewStatus', 'vaccine_review_status', 'PET_VaccineReviewStatus',
+        'staffSafetyNotes', 'staff_safety_notes', 'PET_StaffSafetyNotes',
+        'roomTierAssigned', 'room_tier_assigned', 'PET_RoomTierAssigned',
+        'trainingTier', 'training_tier', 'PET_TrainingTier',
+        'orientationCompleted', 'orientation_completed', 'PET_OrientationCompleted',
+        'consultationCompleted', 'consultation_completed', 'PET_ConsultationCompleted'
+      ];
+      if (excludedKeys.includes(key)) {
         return false;
       }
 
@@ -1503,11 +1658,38 @@ const normalizePet = (record: PetRecord): Pet => {
           ? ['yes', 'true', '1'].includes(trainingActiveValue.toLowerCase())
           : undefined,
     flags: flags.length > 0 ? flags : undefined,
-    rawProperties: properties as Record<string, unknown>
+    rawProperties: properties as Record<string, unknown>,
+    // Safety flags and management fields
+    biteHistory: isTruthyYes(biteHistoryValue),
+    dogAggressive: isTruthyYes(dogAggressiveValue),
+    privatePlayRequired: isTruthyYes(privatePlayRequiredValue),
+    vaccineReviewStatus: typeof vaccineReviewStatusValue === 'string' 
+      ? (vaccineReviewStatusValue as 'Not Submitted' | 'Pending Review' | 'Approved' | 'Rejected' | 'Expired')
+      : undefined,
+    staffSafetyNotes: typeof staffSafetyNotesValue === 'string' ? staffSafetyNotesValue : undefined,
+    roomTierAssigned: typeof roomTierAssignedValue === 'string'
+      ? (roomTierAssignedValue as 'Standard' | 'Suite' | 'Deluxe Suite' | 'KK')
+      : undefined,
+    trainingTier: typeof trainingTierValue === 'string'
+      ? (trainingTierValue as 'Unassigned' | 'Beginner' | 'Intermediate' | 'Advanced')
+      : undefined,
+    orientationCompleted: isTruthyYes(orientationCompletedValue),
+    consultationCompleted: isTruthyYes(consultationCompletedValue)
   };
 };
 
 export const getPetRecord = async (petId: string): Promise<Pet> => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    const { mockPets } = await import('@/utils/mockData');
+    const mockPet = mockPets.find(p => p.id === petId);
+    if (mockPet) {
+      console.warn('⚠️ Using MOCK DATA for getPetRecord - This is temporary for UI development');
+      return mockPet;
+    }
+    // If mock pet not found, fall through to real API
+  }
+
   const record = await fetchPetRecord(petId);
   if (!record) {
     throw new Error(`Pet record ${petId} not found.`);
@@ -3608,6 +3790,443 @@ export const getAssociatedPets = async (
     
     if (error.response?.status === 404) {
       return { relations: [] };
+    }
+    
+    throw error;
+  }
+};
+
+// Stay / Reservation Custom Object Types and Functions
+
+export interface Stay {
+  id: string;
+  type?: 'Boarding' | 'Daycare';
+  checkInDateTime?: number;
+  checkOutDateTime?: number;
+  status?: 'Booked' | 'Checked In' | 'Checked Out' | 'Cancelled';
+  roomTierUsed?: string;
+  webcamEnabled?: boolean;
+  dailyUpdateEnabled?: boolean;
+  reportCardRequired?: boolean;
+  assignedStaff?: string;
+  notes?: string;
+  contactId?: string;
+  petId?: string;
+  appointmentId?: string;
+  rawProperties?: Record<string, unknown>;
+}
+
+export interface CreateStayData {
+  type: 'Boarding' | 'Daycare';
+  contactId: string;
+  petId: string;
+  appointmentId?: string;
+  checkInDateTime?: number;
+  checkOutDateTime?: number;
+  roomTierUsed?: string;
+  notes?: string;
+}
+
+export interface CreateStayResponse {
+  record: {
+    id: string;
+    properties: Record<string, unknown>;
+    createdAt: string;
+    updatedAt: string;
+  };
+}
+
+/**
+ * Get active stays (checked in or in stay status)
+ */
+export const getActiveStays = async (locationId: string): Promise<Stay[]> => {
+  // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+  if (isFeatureEnabled('enableMockData')) {
+    console.warn('⚠️ Using MOCK DATA for getActiveStays - This is temporary for UI development');
+    const { getMockActiveStays } = await import('@/utils/mockData');
+    return getMockActiveStays();
+  }
+
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId || getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    const stayObjectKey = (config as any).stayObjectKey || 'custom_objects.stays';
+    
+    const response = await axiosInstance.get(`/objects/${stayObjectKey}/records`, {
+      params: {
+        locationId: resolvedLocationId
+      }
+    });
+
+    const records = Array.isArray(response.data?.records)
+      ? response.data.records
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    return records
+      .map((record: unknown) => {
+        const r = record as Record<string, unknown>;
+        const properties = (r.properties ?? {}) as Record<string, unknown>;
+        
+        const status = typeof properties.status === 'string' ? properties.status : undefined;
+        const isActive = status === 'Checked In' || status === 'In Stay';
+
+        if (!isActive) {
+          return null;
+        }
+
+        return {
+          id: typeof r.id === 'string' ? r.id : '',
+          type: typeof properties.type === 'string' 
+            ? (properties.type as 'Boarding' | 'Daycare')
+            : undefined,
+          checkInDateTime: typeof properties.checkInDateTime === 'number'
+            ? properties.checkInDateTime
+            : typeof properties.check_in_date_time === 'number'
+              ? properties.check_in_date_time
+              : undefined,
+          checkOutDateTime: typeof properties.checkOutDateTime === 'number'
+            ? properties.checkOutDateTime
+            : typeof properties.check_out_date_time === 'number'
+              ? properties.check_out_date_time
+              : undefined,
+          status: status as 'Booked' | 'Checked In' | 'Checked Out' | 'Cancelled' | undefined,
+          roomTierUsed: typeof properties.roomTierUsed === 'string' 
+            ? properties.roomTierUsed
+            : typeof properties.room_tier_used === 'string'
+              ? properties.room_tier_used
+              : undefined,
+          webcamEnabled: typeof properties.webcamEnabled === 'boolean'
+            ? properties.webcamEnabled
+            : typeof properties.webcam_enabled === 'string'
+              ? ['yes', 'true', '1'].includes(properties.webcam_enabled.toLowerCase())
+              : undefined,
+          dailyUpdateEnabled: typeof properties.dailyUpdateEnabled === 'boolean'
+            ? properties.dailyUpdateEnabled
+            : typeof properties.daily_update_enabled === 'string'
+              ? ['yes', 'true', '1'].includes(properties.daily_update_enabled.toLowerCase())
+              : undefined,
+          reportCardRequired: typeof properties.reportCardRequired === 'boolean'
+            ? properties.reportCardRequired
+            : typeof properties.report_card_required === 'string'
+              ? ['yes', 'true', '1'].includes(properties.report_card_required.toLowerCase())
+              : undefined,
+          assignedStaff: typeof properties.assignedStaff === 'string'
+            ? properties.assignedStaff
+            : typeof properties.assigned_staff === 'string'
+              ? properties.assigned_staff
+              : undefined,
+          notes: typeof properties.notes === 'string' ? properties.notes : undefined,
+          contactId: typeof properties.contactId === 'string'
+            ? properties.contactId
+            : typeof properties.contact_id === 'string'
+              ? properties.contact_id
+              : undefined,
+          petId: typeof properties.petId === 'string'
+            ? properties.petId
+            : typeof properties.pet_id === 'string'
+              ? properties.pet_id
+              : undefined,
+          appointmentId: typeof properties.appointmentId === 'string'
+            ? properties.appointmentId
+            : typeof properties.appointment_id === 'string'
+              ? properties.appointment_id
+              : undefined,
+          rawProperties: properties
+        } as Stay;
+      })
+      .filter((stay): stay is Stay => Boolean(stay));
+  } catch (error: any) {
+    console.error('Error fetching active stays:', error);
+    
+    if (error.response?.status === 404) {
+      return [];
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Check-in a stay
+ */
+export const checkInStay = async (
+  stayId: string,
+  checkInTime: Date,
+  locationId: string
+): Promise<void> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId || getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    const stayObjectKey = (config as any).stayObjectKey || 'custom_objects.stays';
+    const checkInTimestamp = checkInTime.getTime();
+
+    await axiosInstance.put(
+      `/objects/${stayObjectKey}/records/${stayId}`,
+      {
+        properties: {
+          status: 'Checked In',
+          checkInDateTime: checkInTimestamp,
+          check_in_date_time: checkInTimestamp,
+          webcamEnabled: true,
+          webcam_enabled: 'yes',
+          dailyUpdateEnabled: true,
+          daily_update_enabled: 'yes'
+        }
+      },
+      {
+        params: {
+          locationId: resolvedLocationId
+        }
+      }
+    );
+  } catch (error: any) {
+    console.error('Error checking in stay:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Stay record not found');
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Check-out a stay
+ */
+export const checkOutStay = async (
+  stayId: string,
+  checkOutTime: Date,
+  locationId: string
+): Promise<void> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId || getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    const stayObjectKey = (config as any).stayObjectKey || 'custom_objects.stays';
+    const checkOutTimestamp = checkOutTime.getTime();
+
+    await axiosInstance.put(
+      `/objects/${stayObjectKey}/records/${stayId}`,
+      {
+        properties: {
+          status: 'Checked Out',
+          checkOutDateTime: checkOutTimestamp,
+          check_out_date_time: checkOutTimestamp,
+          dailyUpdateEnabled: false,
+          daily_update_enabled: 'no'
+        }
+      },
+      {
+        params: {
+          locationId: resolvedLocationId
+        }
+      }
+    );
+  } catch (error: any) {
+    console.error('Error checking out stay:', error);
+    
+    if (error.response?.status === 404) {
+      throw new Error('Stay record not found');
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Get stay by appointment ID
+ */
+export const getStayByAppointment = async (
+  appointmentId: string,
+  locationId: string
+): Promise<Stay | null> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId || getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    const stayObjectKey = (config as any).stayObjectKey || 'custom_objects.stays';
+    
+    const response = await axiosInstance.get(`/objects/${stayObjectKey}/records`, {
+      params: {
+        locationId: resolvedLocationId
+      }
+    });
+
+    const records = Array.isArray(response.data?.records)
+      ? response.data.records
+      : Array.isArray(response.data)
+        ? response.data
+        : [];
+
+    const matchingStay = records.find((record: unknown) => {
+      const r = record as Record<string, unknown>;
+      const properties = (r.properties ?? {}) as Record<string, unknown>;
+      const recordAppointmentId = properties.appointmentId || properties.appointment_id;
+      return recordAppointmentId === appointmentId;
+    });
+
+    if (!matchingStay) {
+      return null;
+    }
+
+    const r = matchingStay as Record<string, unknown>;
+    const properties = (r.properties ?? {}) as Record<string, unknown>;
+
+    return {
+      id: typeof r.id === 'string' ? r.id : '',
+      type: typeof properties.type === 'string' 
+        ? (properties.type as 'Boarding' | 'Daycare')
+        : undefined,
+      checkInDateTime: typeof properties.checkInDateTime === 'number'
+        ? properties.checkInDateTime
+        : typeof properties.check_in_date_time === 'number'
+          ? properties.check_in_date_time
+          : undefined,
+      checkOutDateTime: typeof properties.checkOutDateTime === 'number'
+        ? properties.checkOutDateTime
+        : typeof properties.check_out_date_time === 'number'
+          ? properties.check_out_date_time
+          : undefined,
+      status: typeof properties.status === 'string'
+        ? (properties.status as 'Booked' | 'Checked In' | 'Checked Out' | 'Cancelled')
+        : undefined,
+      roomTierUsed: typeof properties.roomTierUsed === 'string' 
+        ? properties.roomTierUsed
+        : typeof properties.room_tier_used === 'string'
+          ? properties.room_tier_used
+          : undefined,
+      webcamEnabled: typeof properties.webcamEnabled === 'boolean'
+        ? properties.webcamEnabled
+        : typeof properties.webcam_enabled === 'string'
+          ? ['yes', 'true', '1'].includes(properties.webcam_enabled.toLowerCase())
+          : undefined,
+      dailyUpdateEnabled: typeof properties.dailyUpdateEnabled === 'boolean'
+        ? properties.dailyUpdateEnabled
+        : typeof properties.daily_update_enabled === 'string'
+          ? ['yes', 'true', '1'].includes(properties.daily_update_enabled.toLowerCase())
+          : undefined,
+      reportCardRequired: typeof properties.reportCardRequired === 'boolean'
+        ? properties.reportCardRequired
+        : typeof properties.report_card_required === 'string'
+          ? ['yes', 'true', '1'].includes(properties.report_card_required.toLowerCase())
+          : undefined,
+      assignedStaff: typeof properties.assignedStaff === 'string'
+        ? properties.assignedStaff
+        : typeof properties.assigned_staff === 'string'
+          ? properties.assigned_staff
+          : undefined,
+      notes: typeof properties.notes === 'string' ? properties.notes : undefined,
+      contactId: typeof properties.contactId === 'string'
+        ? properties.contactId
+        : typeof properties.contact_id === 'string'
+          ? properties.contact_id
+          : undefined,
+      petId: typeof properties.petId === 'string'
+        ? properties.petId
+        : typeof properties.pet_id === 'string'
+          ? properties.pet_id
+          : undefined,
+      appointmentId: typeof properties.appointmentId === 'string'
+        ? properties.appointmentId
+        : typeof properties.appointment_id === 'string'
+          ? properties.appointment_id
+          : undefined,
+      rawProperties: properties
+    } as Stay;
+  } catch (error: any) {
+    console.error('Error fetching stay by appointment:', error);
+    
+    if (error.response?.status === 404) {
+      return null;
+    }
+    
+    throw error;
+  }
+};
+
+/**
+ * Create a new stay record
+ */
+export const createStay = async (
+  stayData: CreateStayData,
+  locationId: string
+): Promise<CreateStayResponse> => {
+  const axiosInstance = getAuthenticatedAxios();
+  const resolvedLocationId = locationId || getLocationId();
+
+  if (!resolvedLocationId) {
+    throw new Error('Location ID not found. Please log in again.');
+  }
+
+  try {
+    const stayObjectKey = (config as any).stayObjectKey || 'custom_objects.stays';
+    
+    const response = await axiosInstance.post(
+      `/objects/${stayObjectKey}/records`,
+      {
+        properties: {
+          type: stayData.type,
+          contactId: stayData.contactId,
+          contact_id: stayData.contactId,
+          petId: stayData.petId,
+          pet_id: stayData.petId,
+          appointmentId: stayData.appointmentId,
+          appointment_id: stayData.appointmentId,
+          status: 'Booked',
+          checkInDateTime: stayData.checkInDateTime,
+          check_in_date_time: stayData.checkInDateTime,
+          checkOutDateTime: stayData.checkOutDateTime,
+          check_out_date_time: stayData.checkOutDateTime,
+          roomTierUsed: stayData.roomTierUsed,
+          room_tier_used: stayData.roomTierUsed,
+          notes: stayData.notes
+        }
+      },
+      {
+        params: {
+          locationId: resolvedLocationId
+        }
+      }
+    );
+
+    const record = response.data?.record ?? response.data;
+    
+    return {
+      record: {
+        id: record?.id ?? record?._id ?? '',
+        properties: record?.properties ?? {},
+        createdAt: record?.createdAt ?? new Date().toISOString(),
+        updatedAt: record?.updatedAt ?? new Date().toISOString()
+      }
+    };
+  } catch (error: any) {
+    console.error('Error creating stay:', error);
+    
+    if (error.response?.status === 400) {
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          'Invalid stay data.';
+      throw new Error(`Failed to create stay: ${errorMessage}`);
     }
     
     throw error;

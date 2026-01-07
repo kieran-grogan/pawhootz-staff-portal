@@ -19,6 +19,7 @@ import VetInfoCard from '@/components/VetInfoCard';
 import AddNoteModal from '@/components/AddNoteModal';
 import TaskDrawer from '@/components/TaskDrawer';
 import PetRecordModal from '@/components/PetRecordModal';
+import PetManagementModal from '@/components/PetManagementModal';
 import {
   computeSubmissionStatus,
   extractVetInfo,
@@ -99,6 +100,7 @@ const PetCardDialog: React.FC<PetCardDialogProps> = ({ open, onClose, appointmen
   const [taskDrawerOpen, setTaskDrawerOpen] = useState(false);
   const [addNoteModal, setAddNoteModal] = useState<{ petName: string } | null>(null);
   const [editPetModal, setEditPetModal] = useState<{ petId: string; initialData?: PetRecordData } | null>(null);
+  const [managePetModal, setManagePetModal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,6 +164,27 @@ const PetCardDialog: React.FC<PetCardDialogProps> = ({ open, onClose, appointmen
 
   const vetInfo: VetInfo | null = useMemo(() => extractVetInfo(contactResponse, config.fields?.vetInfo), [contactResponse]);
 
+  const waiversComplete: boolean | undefined = useMemo(() => {
+    if (!contactResponse) return undefined;
+    const contact = typeof contactResponse === 'object' && contactResponse !== null && 'contact' in contactResponse
+      ? (contactResponse as { contact?: unknown }).contact
+      : contactResponse;
+    if (typeof contact !== 'object' || contact === null) return undefined;
+    const customFields = (contact as { customFields?: Array<{ id?: string; value?: unknown }> }).customFields;
+    if (!Array.isArray(customFields)) return undefined;
+    // Look for PP - Waivers Complete field (will need actual field ID from config)
+    const waiversField = customFields.find(field => {
+      // This will need to be updated with actual field ID from config
+      return field.id === config.fields?.waiversComplete;
+    });
+    if (waiversField?.value === undefined) return undefined;
+    if (typeof waiversField.value === 'boolean') return waiversField.value;
+    if (typeof waiversField.value === 'string') {
+      return ['yes', 'true', '1', 'complete', 'completed'].includes(waiversField.value.toLowerCase());
+    }
+    return undefined;
+  }, [contactResponse]);
+
   const registrationStatus: SubmissionStatus = useMemo(
     () =>
       computeSubmissionStatus(contactResponse, {
@@ -213,6 +236,19 @@ const PetCardDialog: React.FC<PetCardDialogProps> = ({ open, onClose, appointmen
     }
   };
 
+  const handlePetManaged = async () => {
+    if (!selectedPet) {
+      return;
+    }
+
+    try {
+      const refreshed = await getPetRecord(selectedPet.id);
+      setPets((current) => current.map((pet) => (pet.id === refreshed.id ? refreshed : pet)));
+    } catch (error) {
+      console.warn('Failed to refresh pet after management update', error);
+    }
+  };
+
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg" aria-labelledby="pet-card-dialog-title">
       <DialogTitle id="pet-card-dialog-title" sx={{ pb: 1 }}>
@@ -260,10 +296,12 @@ const PetCardDialog: React.FC<PetCardDialogProps> = ({ open, onClose, appointmen
                     : undefined
                 }}
                 onEdit={handleEditPet}
+                onManage={() => setManagePetModal(true)}
                 onAddNote={appointment?.contactId ? () => setAddNoteModal({ petName: selectedPet.name }) : undefined}
                 onAddTask={appointment?.contactId ? () => setTaskDrawerOpen(true) : undefined}
                 petOptions={pets}
                 onSelectPet={setSelectedPetId}
+                waiversComplete={waiversComplete}
               />
             )
           )}
@@ -294,6 +332,18 @@ const PetCardDialog: React.FC<PetCardDialogProps> = ({ open, onClose, appointmen
           onPetSaved={async () => {
             await handlePetSaved();
             setEditPetModal(null);
+          }}
+        />
+      )}
+
+      {selectedPet && (
+        <PetManagementModal
+          open={managePetModal}
+          onClose={() => setManagePetModal(false)}
+          pet={selectedPet}
+          onPetUpdated={async () => {
+            await handlePetManaged();
+            setManagePetModal(false);
           }}
         />
       )}

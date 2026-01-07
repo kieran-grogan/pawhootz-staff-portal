@@ -69,12 +69,14 @@ const RoleChooser: React.FC = () => {
     setHydrated(true);
   }, []);
 
-  useEffect(() => {
-    if (role) {
-      setSelectedRole(role);
-      navigate(roleRouteMap[role], { replace: true });
-    }
-  }, [navigate, role]);
+  // Removed auto-redirect - always show role selection page after OAuth
+  // Users should explicitly choose their station even if a role is stored
+  // useEffect(() => {
+  //   if (role) {
+  //     setSelectedRole(role);
+  //     navigate(roleRouteMap[role], { replace: true });
+  //   }
+  // }, [navigate, role]);
 
   const backgroundGradient = useMemo(
     () =>

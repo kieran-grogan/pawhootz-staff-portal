@@ -36,6 +36,9 @@ import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import NotificationsIcon from '@mui/icons-material/Notifications';
+import ContentCutIcon from '@mui/icons-material/ContentCut';
+import HotelIcon from '@mui/icons-material/Hotel';
+import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import { clientConfig } from '@/config/clientConfig';
 
 const DRAWER_WIDTH = 280;
@@ -127,6 +130,30 @@ const StaffLayout: React.FC<StaffLayoutProps> = ({ children, navigationItems: na
           label: 'Calendar',
           icon: CalendarTodayIcon,
           description: 'Full Schedule View'
+        },
+        {
+          path: '/grooming/schedule',
+          label: 'Grooming Schedule',
+          icon: ContentCutIcon,
+          description: 'Grooming appointments overview'
+        },
+        {
+          path: '/training/schedule',
+          label: 'Training Schedule',
+          icon: SchoolIcon,
+          description: 'Training appointments and sessions'
+        },
+        {
+          path: '/stays/active',
+          label: 'Active Stays',
+          icon: HotelIcon,
+          description: 'Active boarding and daycare stays'
+        },
+        {
+          path: '/store/orders',
+          label: 'Store Orders',
+          icon: ShoppingCartIcon,
+          description: 'Manage store order fulfillment'
         }
       ];
     }

@@ -599,8 +599,8 @@ const CalendarView: React.FC = () => {
     </Slide>
   );
 
-  const getStatusColor = (status: string) => {
-    const statusLower = status.toLowerCase();
+  const getStatusColor = (status: string | undefined | null) => {
+    const statusLower = (status || '').toLowerCase();
 
     const makeColor = (paletteColor: PaletteColor) => ({
       bg: paletteColor.main,
@@ -746,7 +746,7 @@ const CalendarView: React.FC = () => {
                 <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
                   <Grid container spacing={{ xs: 2, sm: 3 }}>
                     {dayEvents.map((event, eventIndex) => {
-                      const statusColors = getStatusColor(event.appointmentStatus);
+                      const statusColors = getStatusColor(event.appointmentStatus || 'scheduled');
                       const petData = petDataMap.get(event.id);
                       const shouldShowPetIcons = petData && petData.petData && petHasActiveIcons(petData.petData);
                       
@@ -982,8 +982,8 @@ const CalendarView: React.FC = () => {
                     <Chip
                       label={selectedEvent.appointmentStatus}
                       sx={{
-                        background: `linear-gradient(135deg, ${getStatusColor(selectedEvent.appointmentStatus).bg}, ${getStatusColor(selectedEvent.appointmentStatus).bg}CC)`,
-                        color: getStatusColor(selectedEvent.appointmentStatus).text,
+                        background: `linear-gradient(135deg, ${getStatusColor(selectedEvent.appointmentStatus || 'scheduled').bg}, ${getStatusColor(selectedEvent.appointmentStatus || 'scheduled').bg}CC)`,
+                        color: getStatusColor(selectedEvent.appointmentStatus || 'scheduled').text,
                         fontWeight: 700
                       }}
                     />

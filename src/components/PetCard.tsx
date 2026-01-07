@@ -1,9 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Avatar, Box, Button, Card, CardContent, Chip, Divider, Menu, MenuItem, Paper, Stack, Typography } from '@mui/material';
+import { Avatar, Box, Button, Card, CardContent, Chip, Divider, Menu, MenuItem, Paper, Stack, Typography, Collapse } from '@mui/material';
 import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn';
 import DescriptionIcon from '@mui/icons-material/Description';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import WarningIcon from '@mui/icons-material/Warning';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import InfoIcon from '@mui/icons-material/Info';
+import VaccinesIcon from '@mui/icons-material/Vaccines';
+import ExpandMore from '@mui/icons-material/ExpandMore';
 import type { Pet } from '@/services/staff-api.service';
 import { getMediaFiles } from '@/services/staff-api.service';
 import {
@@ -117,6 +122,8 @@ export interface PetCardProps {
   onAddTask?: () => void;
   petOptions?: Array<Pick<Pet, 'id' | 'name' | 'profilePicture'>>;
   onSelectPet?: (petId: string) => void;
+  waiversComplete?: boolean;
+  onManage?: () => void;
 }
 
 const PetCard: React.FC<PetCardProps> = ({
@@ -127,10 +134,13 @@ const PetCard: React.FC<PetCardProps> = ({
   onAddNote,
   onAddTask,
   petOptions,
-  onSelectPet
+  onSelectPet,
+  waiversComplete,
+  onManage
 }) => {
   const [resolvedPhotoUrl, setResolvedPhotoUrl] = useState<string | null>(null);
   const [petMenuAnchor, setPetMenuAnchor] = useState<HTMLElement | null>(null);
+  const [safetyNotesExpanded, setSafetyNotesExpanded] = useState(false);
 
   const photoSource = pet.profilePicture;
   useEffect(() => {
@@ -160,6 +170,31 @@ const PetCard: React.FC<PetCardProps> = ({
   const trainingActive = useMemo(() => computeTrainingActive(pet), [pet]);
 
   const selectionEnabled = (petOptions?.length ?? 0) > 1 && Boolean(onSelectPet);
+
+  // Safety flags computation
+  const hasSafetyFlags = Boolean(
+    pet.biteHistory ||
+    pet.dogAggressive ||
+    pet.privatePlayRequired ||
+    pet.vaccineReviewStatus ||
+    waiversComplete !== undefined ||
+    pet.staffSafetyNotes
+  );
+
+  const getVaccineStatusColor = (status?: string): 'default' | 'success' | 'warning' | 'error' => {
+    if (!status) return 'default';
+    switch (status) {
+      case 'Approved':
+        return 'success';
+      case 'Pending Review':
+        return 'warning';
+      case 'Rejected':
+      case 'Expired':
+        return 'error';
+      default:
+        return 'default';
+    }
+  };
 
   return (
     <Card sx={{ borderRadius: 3, border: (theme) => `1px solid ${theme.palette.divider}` }}>
@@ -242,6 +277,16 @@ const PetCard: React.FC<PetCardProps> = ({
                   >
                     Edit
                   </Button>
+                  {onManage && (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      onClick={onManage}
+                      sx={{ fontWeight: 800, textTransform: 'none' }}
+                    >
+                      Manage
+                    </Button>
+                  )}
                   <Button
                     variant="outlined"
                     size="small"
@@ -280,6 +325,110 @@ const PetCard: React.FC<PetCardProps> = ({
           </Stack>
 
           <Divider />
+
+          {/* Safety Flags Section */}
+          {hasSafetyFlags && (
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 2,
+                borderRadius: 2,
+                bgcolor: (theme) =>
+                  pet.biteHistory || pet.dogAggressive
+                    ? theme.palette.error.light + '15'
+                    : pet.privatePlayRequired
+                      ? theme.palette.warning.light + '15'
+                      : theme.palette.background.paper,
+                borderColor: (theme) =>
+                  pet.biteHistory || pet.dogAggressive
+                    ? theme.palette.error.main
+                    : pet.privatePlayRequired
+                      ? theme.palette.warning.main
+                      : theme.palette.divider,
+                borderWidth: pet.biteHistory || pet.dogAggressive || pet.privatePlayRequired ? 2 : 1
+              }}
+            >
+              <Stack spacing={1.5}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <WarningIcon fontSize="small" color={pet.biteHistory || pet.dogAggressive ? 'error' : 'warning'} />
+                  Safety & Compliance
+                </Typography>
+
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  {pet.biteHistory && (
+                    <Chip
+                      icon={<WarningIcon />}
+                      label="Bite History"
+                      color="error"
+                      size="small"
+                      variant="filled"
+                      sx={{ fontWeight: 700 }}
+                    />
+                  )}
+                  {pet.dogAggressive && (
+                    <Chip
+                      icon={<WarningIcon />}
+                      label="Dog Aggressive"
+                      color="error"
+                      size="small"
+                      variant="filled"
+                      sx={{ fontWeight: 700 }}
+                    />
+                  )}
+                  {pet.privatePlayRequired && (
+                    <Chip
+                      icon={<InfoIcon />}
+                      label="Private Play Required"
+                      color="warning"
+                      size="small"
+                      variant="filled"
+                      sx={{ fontWeight: 700 }}
+                    />
+                  )}
+                  {pet.vaccineReviewStatus && (
+                    <Chip
+                      icon={<VaccinesIcon />}
+                      label={`Vaccines: ${pet.vaccineReviewStatus}`}
+                      color={getVaccineStatusColor(pet.vaccineReviewStatus)}
+                      size="small"
+                      variant={pet.vaccineReviewStatus === 'Approved' ? 'filled' : 'outlined'}
+                      sx={{ fontWeight: 700 }}
+                    />
+                  )}
+                  {waiversComplete !== undefined && (
+                    <Chip
+                      icon={waiversComplete ? <CheckCircleIcon /> : <WarningIcon />}
+                      label={waiversComplete ? 'Waivers Complete' : 'Waivers Pending'}
+                      color={waiversComplete ? 'success' : 'warning'}
+                      size="small"
+                      variant={waiversComplete ? 'filled' : 'outlined'}
+                      sx={{ fontWeight: 700 }}
+                    />
+                  )}
+                </Stack>
+
+                {pet.staffSafetyNotes && (
+                  <Box>
+                    <Button
+                      size="small"
+                      onClick={() => setSafetyNotesExpanded(!safetyNotesExpanded)}
+                      endIcon={<ExpandMore sx={{ transform: safetyNotesExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />}
+                      sx={{ textTransform: 'none', fontWeight: 700 }}
+                    >
+                      Staff Safety Notes
+                    </Button>
+                    <Collapse in={safetyNotesExpanded}>
+                      <Paper variant="outlined" sx={{ p: 1.5, mt: 1, bgcolor: (theme) => theme.palette.grey[50] }}>
+                        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                          {pet.staffSafetyNotes}
+                        </Typography>
+                      </Paper>
+                    </Collapse>
+                  </Box>
+                )}
+              </Stack>
+            </Paper>
+          )}
 
           <Box
             sx={{

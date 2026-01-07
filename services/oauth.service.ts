@@ -10,11 +10,22 @@ const parseBooleanEnv = (value: unknown): boolean => {
   return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on';
 };
 
-export const isDevBypassOAuthEnabled = (): boolean =>
-  Boolean(import.meta.env.DEV) && (
+export const isDevBypassOAuthEnabled = (): boolean => {
+  // Always enable in development mode on localhost
+  if (typeof window !== 'undefined') {
+    const isLocalhost = window.location.hostname === 'localhost' || 
+                        window.location.hostname === '127.0.0.1';
+    if (isLocalhost && import.meta.env.DEV) {
+      return true;
+    }
+  }
+  
+  // Also check env var for explicit control
+  return Boolean(import.meta.env.DEV) && (
     parseBooleanEnv(import.meta.env.VITE_DEV_BYPASS_OAUTH) ||
     parseBooleanEnv(import.meta.env.VITE_SKIP_OAUTH)
   );
+};
 
 export type DevBypassBootstrapOptions = {
   allowMockToken?: boolean;
@@ -26,7 +37,7 @@ export const bootstrapDevBypassSession = (options?: DevBypassBootstrapOptions): 
     return false;
   }
 
-  const allowMockToken = options?.allowMockToken ?? false;
+  const allowMockToken = options?.allowMockToken ?? true; // Default to true in dev mode
   const force = options?.force ?? false;
 
   if (!force && isAuthenticated()) {
@@ -34,6 +45,7 @@ export const bootstrapDevBypassSession = (options?: DevBypassBootstrapOptions): 
   }
 
   const accessToken = (import.meta.env.VITE_DEV_GHL_ACCESS_TOKEN as string | undefined)?.trim();
+  // In dev mode, always allow mock tokens if no real token is provided
   if (!accessToken && !allowMockToken) {
     return false;
   }
@@ -74,8 +86,8 @@ const getRedirectUri = (): string => {
 };
 
 // Constants from environment variables using Vite's import.meta.env
-const CLIENT_ID = import.meta.env.VITE_GHL_CLIENT_ID || 'default_client_id_if_not_set';
-const CLIENT_SECRET = import.meta.env.VITE_GHL_CLIENT_SECRET || 'default_client_secret_if_not_set';
+const CLIENT_ID = import.meta.env.VITE_GHL_CLIENT_ID || '';
+const CLIENT_SECRET = import.meta.env.VITE_GHL_CLIENT_SECRET || '';
 
 // Full scope list (as provided) so we won't need to revisit when features expand
 const REQUIRED_SCOPES = [

@@ -11,6 +11,10 @@ import RoleChooser from './pages/RoleChooser';
 import FrontDeskPage from './pages/FrontDesk';
 import FrontDeskErrorBoundary from '@/components/FrontDeskErrorBoundary';
 import StaffLayout from '../components/StaffLayout';
+import ActiveStays from './pages/ActiveStays';
+import GroomingSchedule from './pages/GroomingSchedule';
+import TrainingSchedule from './pages/TrainingSchedule';
+import StoreOrders from './pages/StoreOrders';
 
 interface RequireAuthProps {
   children: React.ReactNode;
@@ -116,7 +120,49 @@ const App: React.FC = () => (
       path="/calendar"
       element={
         <RequireAuth requireRole={['groomer', 'frontdesk']}>
-          <CalendarPage />
+          <StaffLayout>
+            <CalendarPage />
+          </StaffLayout>
+        </RequireAuth>
+      }
+    />
+    <Route
+      path="/grooming/schedule"
+      element={
+        <RequireAuth requireRole={['groomer', 'frontdesk']}>
+          <StaffLayout>
+            <GroomingSchedule />
+          </StaffLayout>
+        </RequireAuth>
+      }
+    />
+    <Route
+      path="/training/schedule"
+      element={
+        <RequireAuth requireRole={['groomer', 'frontdesk']}>
+          <StaffLayout>
+            <TrainingSchedule />
+          </StaffLayout>
+        </RequireAuth>
+      }
+    />
+    <Route
+      path="/stays/active"
+      element={
+        <RequireAuth requireRole={['groomer', 'frontdesk']}>
+          <StaffLayout>
+            <ActiveStays />
+          </StaffLayout>
+        </RequireAuth>
+      }
+    />
+    <Route
+      path="/store/orders"
+      element={
+        <RequireAuth requireRole="frontdesk">
+          <StaffLayout>
+            <StoreOrders />
+          </StaffLayout>
         </RequireAuth>
       }
     />

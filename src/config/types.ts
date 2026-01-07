@@ -19,6 +19,7 @@ export interface PetFieldMappings {
 export interface CustomFieldIds {
   password: string;
   vetInfo: string;
+  waiversComplete?: string; // PP - Waivers Complete field ID
   pets: {
     pet1: string;
     pet2: string;
@@ -90,6 +91,7 @@ export interface OrganizationConfig {
   // Core IDs
   locationId: string;
   petObjectKey: string; // 'custom_objects.pets'
+  stayObjectKey?: string; // 'custom_objects.stays' or 'custom_objects.reservations'
   contactPetAssociationId: string;
   petVaccineAssociationId?: string; // Pet-Vaccine association ID
   /**

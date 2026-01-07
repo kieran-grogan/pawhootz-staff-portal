@@ -413,6 +413,10 @@ const FrontDeskPage: React.FC<FrontDeskPageProps> = ({ workspace = 'frontdesk' }
                 })
               );
               pets = petRecords.filter((pet): pet is Pet => Boolean(pet));
+            } else if (isFeatureEnabled('enableMockData')) {
+              // ⚠️ TEMPORARY: Mock data for UI development - REMOVE when real API is ready
+              const { getMockPetsForAppointment } = await import('@/utils/mockData');
+              pets = getMockPetsForAppointment(eventId);
             }
           }
 

@@ -15,6 +15,7 @@ const defaultConfig: OrganizationConfig = {
   // Core IDs
   locationId: 'dSMazNc3NkiqdkOVHX1x', // From calendar data
   petObjectKey: 'custom_objects.pets',
+  stayObjectKey: 'custom_objects.stays', // TODO: Confirm actual custom object key for stays/reservations
   contactPetAssociationId: '6906285c6217e8b47daf7816', // Contact-Pet association ID (contact_custom_pets)
   // Pet↔Vaccine association IDs (keep both for safe migration / cross-portal compatibility).
   // - Client Portal typically uses: key "pet_vaccine_records"
@@ -30,6 +31,7 @@ const defaultConfig: OrganizationConfig = {
   fields: {
     password: '', // TODO: Add actual password field ID
     vetInfo: '', // TODO: Add actual vet info field ID
+    waiversComplete: '', // TODO: Add actual PP - Waivers Complete field ID
     pets: {
       pet1: 'ToRIeEC5EXnSBfOoycTJ',
       pet2: 'gKZLT2qjZtGBW4LRhO7G',
